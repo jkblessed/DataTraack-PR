@@ -1,0 +1,240 @@
+---
+// src/components/dashboard/DepartmentDistribution.astro
+import { formatCurrency } from '../../scripts/components/departmentUtils.js';
+import Table from '@components/common/ui/Table.astro';
+import Button from '@components/common/ui/Button.astro';
+
+// Props que recibe el componente
+const { departments } = Astro.props;
+
+// Calcular totales para crear porcentajes
+const totalEmployees = departments.reduce((acc: number, dept: any) => acc + dept.employees, 0);
+const totalCost = departments.reduce((acc: number, dept: any) => acc + dept.total, 0);
+
+// Calcular datos adicionales para cada departamento
+const departmentsWithStats = departments.map((dept: any) => {
+  const employeePercentage = (dept.employees / totalEmployees) * 100;
+  const costPercentage = (dept.total / totalCost) * 100;
+  const avgPerEmployee = dept.employees > 0 ? dept.total / dept.employees : 0;
+  
+  return {
+    ...dept,
+    employeePercentage,
+    costPercentage,
+    avgPerEmployee
+  };
+});
+
+// Ordenar departamentos por costo total (de mayor a menor)
+const sortedDepartments = [...departmentsWithStats].sort((a: any, b: any) => b.total - a.total);
+
+// Generar colores para los departamentos
+const departmentColors: Record<string, any> = {
+  'Administración': {
+    bar: 'bg-blue-500 dark:bg-blue-600',
+    text: 'text-blue-700 dark:text-blue-400',
+    light: 'bg-blue-100 dark:bg-blue-900/30'
+  },
+  'Ventas': {
+    bar: 'bg-green-500 dark:bg-green-600',
+    text: 'text-green-700 dark:text-green-400',
+    light: 'bg-green-100 dark:bg-green-900/30'
+  },
+  'Desarrollo': {
+    bar: 'bg-purple-500 dark:bg-purple-600',
+    text: 'text-purple-700 dark:text-purple-400', 
+    light: 'bg-purple-100 dark:bg-purple-900/30'
+  },
+  'Marketing': {
+    bar: 'bg-amber-500 dark:bg-amber-600',
+    text: 'text-amber-700 dark:text-amber-400',
+    light: 'bg-amber-100 dark:bg-amber-900/30'
+  },
+  'Recursos Humanos': {
+    bar: 'bg-red-500 dark:bg-red-600',
+    text: 'text-red-700 dark:text-red-400',
+    light: 'bg-red-100 dark:bg-red-900/30'
+  },
+  'Operaciones': {
+    bar: 'bg-cyan-500 dark:bg-cyan-600',
+    text: 'text-cyan-700 dark:text-cyan-400',
+    light: 'bg-cyan-100 dark:bg-cyan-900/30'
+  }
+};
+
+// Colores por defecto para departamentos no especificados
+const defaultColors = {
+  bar: 'bg-gray-500 dark:bg-gray-600',
+  text: 'text-gray-700 dark:text-gray-400',
+  light: 'bg-gray-100 dark:bg-gray-900/30'
+};
+
+// Función para obtener colores de un departamento
+function getDepartmentColors(deptName: string) {
+  const colorSet = departmentColors[deptName];
+  return colorSet || defaultColors;
+}
+
+// Altura máxima de las barras en píxeles
+const maxBarHeight = 150;
+---
+
+<div class="w-full overflow-hidden">
+  <div class="flex border-b border-gray-200 dark:border-gray-700 overflow-x-auto pb-0.5 scrollbar-thin scrollbar-thumb-gray-300 dark:scrollbar-thumb-gray-600">
+    <button class="tab-btn active py-2 px-3 sm:px-4 text-xs sm:text-sm font-medium border-b-2 border-blue-500 dark:border-blue-400 text-blue-600 dark:text-blue-400 flex-shrink-0 whitespace-nowrap">
+      Costos
+    </button>
+    <button class="tab-btn py-2 px-3 sm:px-4 text-xs sm:text-sm font-medium border-b-2 border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 flex-shrink-0 whitespace-nowrap">
+      Empleados
+    </button>
+  </div>
+  
+  <div class="mt-3 sm:mt-4">
+    <!-- Pestaña de Costos -->
+    <div class="tab-pane active">
+      <!-- Gráfico de barras -->
+      <div class="h-32 sm:h-40 flex items-end justify-between mt-4 mb-1 relative px-2">
+        <div class="absolute inset-0 pointer-events-none">
+          <div class="absolute w-full border-t border-gray-200 dark:border-gray-700" style="bottom: 75%"></div>
+          <div class="absolute w-full border-t border-gray-200 dark:border-gray-700" style="bottom: 50%"></div>
+          <div class="absolute w-full border-t border-gray-200 dark:border-gray-700" style="bottom: 25%"></div>
+        </div>
+        
+        {sortedDepartments.map((dept: any) => {
+          const colors = getDepartmentColors(dept.name);
+          const barHeight = (dept.costPercentage / 100) * maxBarHeight;
+          
+          return (
+            <div class="text-center flex-1 max-w-[60px] mx-0.5 cursor-pointer transition-transform duration-200 hover:-translate-y-1" 
+                 data-department={dept.name} 
+                 data-amount={dept.total} 
+                 data-percentage={dept.costPercentage.toFixed(1)}>
+              <div class={`${colors.bar} rounded-t-sm transition-all duration-300 hover:opacity-90`} 
+                   style={`height: ${barHeight}px; width: 24px; max-width: 100%; margin: 0 auto;`}></div>
+              <div class="text-xs truncate max-w-full px-1 mt-1 font-medium" title={dept.name}>
+                {dept.name.substring(0, 6)}{dept.name.length > 6 ? '...' : ''}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      
+      <!-- Tabla de resumen -->
+      <div class="mt-4 sm:mt-6 overflow-x-auto -mx-3 sm:mx-0">
+        <div class="min-w-[480px] px-3 sm:px-0">
+          <Table striped hoverable compact>
+            <tr slot="thead-tr">
+              <th>Departamento</th>
+              <th class="text-right">Costo</th>
+              <th class="text-right">% del Total</th>
+              <th class="text-right">Promedio/Emp.</th>
+            </tr>
+            
+            {sortedDepartments.map((dept: any) => {
+              const colors = getDepartmentColors(dept.name);
+              
+              return (
+                <tr>
+                  <td>
+                    <div class="flex items-center">
+                      <div class={`w-3 h-3 rounded-full ${colors.bar} mr-2 flex-shrink-0`}></div>
+                      <span class="text-sm font-medium text-gray-900 dark:text-gray-100">{dept.name}</span>
+                    </div>
+                  </td>
+                  <td class="text-right">{formatCurrency(dept.total)}</td>
+                  <td class="text-right">{dept.costPercentage.toFixed(1)}%</td>
+                  <td class="text-right">{formatCurrency(dept.avgPerEmployee)}</td>
+                </tr>
+              );
+            })}
+            
+            <tr slot="tfoot" class="bg-gray-50 dark:bg-gray-800/50">
+              <td class="px-4 sm:px-6 py-2 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-gray-100">Total</td>
+              <td class="px-4 sm:px-6 py-2 whitespace-nowrap text-sm font-medium text-right text-gray-900 dark:text-gray-100">{formatCurrency(totalCost)}</td>
+              <td class="px-4 sm:px-6 py-2 whitespace-nowrap text-sm font-medium text-right text-gray-900 dark:text-gray-100">100%</td>
+              <td class="px-4 sm:px-6 py-2 whitespace-nowrap text-sm font-medium text-right text-gray-900 dark:text-gray-100">{formatCurrency(totalCost / totalEmployees)}</td>
+            </tr>
+          </Table>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Pestaña de Empleados (inicialmente oculta) -->
+    <div class="tab-pane hidden">
+      <!-- Gráfico de barras para empleados -->
+      <div class="h-32 sm:h-40 flex items-end justify-between mt-4 mb-1 relative px-2">
+        <div class="absolute inset-0 pointer-events-none">
+          <div class="absolute w-full border-t border-gray-200 dark:border-gray-700" style="bottom: 75%"></div>
+          <div class="absolute w-full border-t border-gray-200 dark:border-gray-700" style="bottom: 50%"></div>
+          <div class="absolute w-full border-t border-gray-200 dark:border-gray-700" style="bottom: 25%"></div>
+        </div>
+        
+        {sortedDepartments.map((dept: any) => {
+          const colors = getDepartmentColors(dept.name);
+          const barHeight = (dept.employeePercentage / 100) * maxBarHeight;
+          
+          return (
+            <div class="text-center flex-1 max-w-[60px] mx-0.5 cursor-pointer transition-transform duration-200 hover:-translate-y-1" 
+                 data-department={dept.name} 
+                 data-employees={dept.employees} 
+                 data-percentage={dept.employeePercentage.toFixed(1)}>
+              <div class={`${colors.bar} rounded-t-sm transition-all duration-300 hover:opacity-90`} 
+                   style={`height: ${barHeight}px; width: 24px; max-width: 100%; margin: 0 auto;`}></div>
+              <div class="text-xs truncate max-w-full px-1 mt-1 font-medium" title={dept.name}>
+                {dept.name.substring(0, 6)}{dept.name.length > 6 ? '...' : ''}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      
+      <!-- Tabla de resumen para empleados -->
+      <div class="mt-4 sm:mt-6 overflow-x-auto -mx-3 sm:mx-0">
+        <div class="min-w-[480px] px-3 sm:px-0">
+          <Table striped hoverable compact>
+            <tr slot="thead-tr">
+              <th>Departamento</th>
+              <th class="text-right">Empleados</th>
+              <th class="text-right">% del Total</th>
+              <th class="text-right">Costo/Emp.</th>
+            </tr>
+            
+            {sortedDepartments.map((dept: any) => {
+              const colors = getDepartmentColors(dept.name);
+              
+              return (
+                <tr>
+                  <td>
+                    <div class="flex items-center">
+                      <div class={`w-3 h-3 rounded-full ${colors.bar} mr-2 flex-shrink-0`}></div>
+                      <span class="text-sm font-medium text-gray-900 dark:text-gray-100">{dept.name}</span>
+                    </div>
+                  </td>
+                  <td class="text-right">{dept.employees}</td>
+                  <td class="text-right">{dept.employeePercentage.toFixed(1)}%</td>
+                  <td class="text-right">{formatCurrency(dept.avgPerEmployee)}</td>
+                </tr>
+              );
+            })}
+            
+            <tr slot="tfoot" class="bg-gray-50 dark:bg-gray-800/50">
+              <td class="px-4 sm:px-6 py-2 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-gray-100">Total</td>
+              <td class="px-4 sm:px-6 py-2 whitespace-nowrap text-sm font-medium text-right text-gray-900 dark:text-gray-100">{totalEmployees}</td>
+              <td class="px-4 sm:px-6 py-2 whitespace-nowrap text-sm font-medium text-right text-gray-900 dark:text-gray-100">100%</td>
+              <td class="px-4 sm:px-6 py-2 whitespace-nowrap text-sm font-medium text-right text-gray-900 dark:text-gray-100">{formatCurrency(totalCost / totalEmployees)}</td>
+            </tr>
+          </Table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  /* Clase para la pestaña activa */
+  .tab-pane.hidden {
+    display: none;
+  }
+</style>
+
+<script src="../../scripts/components/departmentDistribution.js"></script>

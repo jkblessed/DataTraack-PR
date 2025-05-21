@@ -1,0 +1,100 @@
+---
+// src/components/dashboard/SummaryCards.astro
+import { calculateChange, formatCurrency, getTrendColor, getTrendIcon } from '../../scripts/components/summaryCardUtils.js';
+import Card from '@components/common/ui/Card.astro';
+
+// Props que recibe el componente
+const { data, previous } = Astro.props;
+
+// Calcular los cambios porcentuales
+const totalChange = calculateChange(data.total, previous.total);
+const employeesChange = calculateChange(data.employees, previous.employees);
+const pendingChange = calculateChange(data.pendingPayments, previous.pendingPayments);
+const avgSalaryChange = calculateChange(data.avgSalary, previous.avgSalary);
+
+// Colores de las tarjetas
+const cardClasses = {
+  blue: 'bg-blue-50 dark:bg-blue-900/30 border-blue-200 dark:border-blue-800',
+  green: 'bg-green-50 dark:bg-green-900/30 border-green-200 dark:border-green-800',
+  amber: 'bg-amber-50 dark:bg-amber-900/30 border-amber-200 dark:border-amber-800',
+  purple: 'bg-purple-50 dark:bg-purple-900/30 border-purple-200 dark:border-purple-800'
+};
+
+// Definir los datos de cada tarjeta para facilitar el mapeo
+const cards = [
+  {
+    title: 'Total Nómina',
+    value: formatCurrency(data.total),
+    change: totalChange,
+    icon: '💰',
+    trend: totalChange >= 0 ? 'up' : 'down',
+    colorClass: cardClasses.blue,
+    isNegativeGood: false
+  },
+  {
+    title: 'Empleados',
+    value: data.employees,
+    change: employeesChange,
+    icon: '👥',
+    trend: employeesChange >= 0 ? 'up' : 'down',
+    colorClass: cardClasses.green,
+    isNegativeGood: false
+  },
+  {
+    title: 'Pagos Pendientes',
+    value: data.pendingPayments,
+    change: pendingChange,
+    icon: '⏳',
+    // Para pagos pendientes, menos es mejor
+    trend: pendingChange <= 0 ? 'up' : 'down',
+    colorClass: cardClasses.amber,
+    isNegativeGood: true
+  },
+  {
+    title: 'Salario Promedio',
+    value: formatCurrency(data.avgSalary),
+    change: avgSalaryChange,
+    icon: '📊',
+    trend: avgSalaryChange >= 0 ? 'up' : 'down',
+    colorClass: cardClasses.purple,
+    isNegativeGood: false
+  }
+];
+---
+
+<div class="grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+  {cards.map((card) => (
+    <Card padding="p-3 sm:p-4" class={card.colorClass + " transition-all duration-300 hover:shadow-md"}>
+      <div class="flex justify-between items-start">
+        <div class="min-w-0 pr-2">
+          <h3 class="text-gray-700 dark:text-gray-300 text-sm font-medium truncate mb-1">{card.title}</h3>
+          <p class="text-xl sm:text-2xl font-semibold text-gray-900 dark:text-white">{card.value}</p>
+        </div>
+        <span class="text-2xl sm:text-3xl flex-shrink-0" aria-hidden="true">{card.icon}</span>
+      </div>
+      
+      <div class="mt-2 sm:mt-3 flex flex-wrap items-center gap-x-1">
+        <span class={getTrendColor(card.trend, card.isNegativeGood)}>
+          {getTrendIcon(card.trend)}
+        </span>
+        <span class={getTrendColor(card.trend, card.isNegativeGood) + " text-sm"}>
+          {Math.abs(card.change).toFixed(1)}%
+        </span>
+        <span class="text-gray-600 dark:text-gray-400 text-xs sm:text-sm">
+          vs mes anterior
+        </span>
+      </div>
+    </Card>
+  ))}
+</div>
+
+<style>
+  /* Breakpoint personalizado para pantallas muy pequeñas */
+  @media (min-width: 480px) {
+    .xs\:grid-cols-2 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+</style>
+
+<script src="../../scripts/components/summaryCardUtils.js"></script>

@@ -1,0 +1,214 @@
+---
+// src/components/dashboard/PayrollChart.astro
+import { formatCurrency } from '../../scripts/components/payrollUtils';
+
+// Props que recibe el componente
+const { data } = Astro.props;
+
+// Dimensiones de la gráfica
+const width = 100;
+const height = 50;
+const padding = 5;
+
+// Encuentra los valores mínimo y máximo para calcular la escala
+const values = data.map((item: any) => item.total);
+const maxValue = Math.max(...values);
+const minValue = Math.min(...values);
+const range = maxValue - minValue;
+
+// Función para convertir datos en puntos para la gráfica SVG
+function calculatePoints() {
+  let points = "";
+  
+  // Mapear cada punto de datos a coordenadas SVG
+  data.forEach((dataItem: any, dataIndex: number) => {
+    // Calcular posición X (distribución uniforme a lo largo del ancho)
+    const xPos = padding + (dataIndex * (width - 2 * padding) / (data.length - 1));
+    
+    // Calcular posición Y (invertida porque en SVG el eje Y crece hacia abajo)
+    let yPos;
+    if (range === 0) {
+      yPos = height / 2; // Si todos los valores son iguales, mostrar una línea plana
+    } else {
+      yPos = height - padding - ((dataItem.total - minValue) / range) * (height - 2 * padding);
+    }
+    
+    // Añadir este punto a la cadena de puntos
+    points += `${xPos},${yPos} `;
+  });
+  
+  return points.trim();
+}
+
+// Calculamos los puntos para el gráfico
+const chartPoints = calculatePoints();
+
+// Calculamos el porcentaje de cambio del primer al último mes
+const percentChange = data.length > 1 
+  ? ((data[data.length - 1].total - data[0].total) / data[0].total) * 100 
+  : 0;
+
+// Cálculo del valor promedio para mostrar en el footer
+const averageValue = values.reduce((sumVal: number, currentVal: number) => sumVal + currentVal, 0) / values.length;
+---
+
+<div class="flex flex-col w-full h-full">
+  <div class="flex flex-col xs:flex-row xs:justify-between xs:items-center mb-2 sm:mb-4 gap-1">
+    <div>
+      <span class="block text-sm sm:text-base font-medium text-gray-900 dark:text-white">Tendencia Mensual</span>
+      <span class="block text-xs sm:text-sm text-gray-500 dark:text-gray-400">
+        {data[0].month} - {data[data.length - 1].month}
+      </span>
+    </div>
+    <div class="flex-shrink-0">
+      <span class={percentChange >= 0 ? "text-green-500 dark:text-green-400" : "text-red-500 dark:text-red-400"}>
+        {percentChange >= 0 ? "↗️" : "↘️"} {Math.abs(percentChange).toFixed(1)}%
+      </span>
+    </div>
+  </div>
+  
+  <div class="flex-grow mb-2 sm:mb-4">
+    <!-- SVG para gráfico de línea -->
+    <svg 
+      viewBox={`0 0 ${width} ${height}`} 
+      class="w-full h-32 sm:h-40" 
+      preserveAspectRatio="none"
+    >
+      <!-- Línea de tendencia -->
+      <polyline
+        points={chartPoints}
+        fill="none"
+        stroke="currentColor"
+        class="text-blue-500 dark:text-blue-400"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+      
+      <!-- Puntos para cada mes -->
+      {data.map((dataItem: any, dataIndex: number) => {
+        const xPos = padding + (dataIndex * (width - 2 * padding) / (data.length - 1));
+        const yPos = range === 0
+          ? height / 2
+          : height - padding - ((dataItem.total - minValue) / range) * (height - 2 * padding);
+        
+        return (
+          <circle
+            cx={xPos}
+            cy={yPos}
+            r="2"
+            class="text-blue-600 dark:text-blue-300"
+            fill="currentColor"
+          />
+        );
+      })}
+    </svg>
+    
+    <!-- Etiquetas de meses -->
+    <div class="flex justify-between px-[5%] mt-1 sm:mt-2 overflow-x-auto scrollbar-none">
+      {data.map((dataItem: any) => (
+        <div class="text-xs sm:text-sm text-gray-500 dark:text-gray-400 text-center flex-shrink-0 whitespace-nowrap px-1">{dataItem.month.substring(0, 3)}</div>
+      ))}
+    </div>
+  </div>
+  
+  <div class="mt-auto">
+    <div class="flex flex-wrap justify-between gap-y-2 pt-2 border-t border-gray-200 dark:border-gray-700">
+      <div class="flex flex-col items-center min-w-[80px]">
+        <span class="text-xs text-gray-500 dark:text-gray-400">Mínimo</span>
+        <span class="text-xs sm:text-sm font-medium text-gray-900 dark:text-white">{formatCurrency(minValue)}</span>
+      </div>
+      <div class="flex flex-col items-center min-w-[80px]">
+        <span class="text-xs text-gray-500 dark:text-gray-400">Máximo</span>
+        <span class="text-xs sm:text-sm font-medium text-gray-900 dark:text-white">{formatCurrency(maxValue)}</span>
+      </div>
+      <div class="flex flex-col items-center min-w-[80px]">
+        <span class="text-xs text-gray-500 dark:text-gray-400">Promedio</span>
+        <span class="text-xs sm:text-sm font-medium text-gray-900 dark:text-white">{formatCurrency(averageValue)}</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  /* Breakpoint personalizado para pantallas muy pequeñas */
+  @media (min-width: 400px) {
+    .xs\:flex-row {
+      flex-direction: row;
+    }
+    .xs\:justify-between {
+      justify-content: space-between;
+    }
+    .xs\:items-center {
+      align-items: center;
+    }
+  }
+  
+  /* Ocultar la barra de desplazamiento pero mantener la funcionalidad */
+  .scrollbar-none {
+    -ms-overflow-style: none;  /* IE y Edge */
+    scrollbar-width: none;  /* Firefox */
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;  /* Chrome, Safari, Opera */
+  }
+</style>
+
+<script>
+  // Interactividad para la gráfica de tendencias de nómina
+  document.addEventListener('DOMContentLoaded', function() {
+    const chartContainer = document.querySelector('.flex.flex-col.w-full.h-full');
+    if (!chartContainer) return;
+    
+    // Añadir tooltip al pasar el cursor sobre los puntos de datos
+    const dataPoints = document.querySelectorAll('circle');
+    const monthLabels = document.querySelectorAll('.flex.justify-between.px-\\[5\\%\\] div');
+    const pointsData = Array.from(dataPoints).map((point, pointIndex) => {
+      return {
+        element: point,
+        x: parseFloat(point.getAttribute('cx') || '0'),
+        y: parseFloat(point.getAttribute('cy') || '0'),
+        month: monthLabels[pointIndex] ? monthLabels[pointIndex].textContent || '' : '',
+      };
+    });
+    
+    // Crear elemento para el tooltip
+    const tooltip = document.createElement('div');
+    tooltip.className = 'hidden bg-white dark:bg-gray-800 text-gray-900 dark:text-white px-2 py-1 rounded text-xs shadow-md pointer-events-none transition-opacity duration-200 z-10';
+    tooltip.style.position = 'absolute';
+    document.body.appendChild(tooltip);
+    
+    // Añadir eventos a los puntos
+    dataPoints.forEach(function(point, pointIndex) {
+      point.addEventListener('mouseenter', function(e) {
+        point.setAttribute('r', '3');
+        
+        // Mostrar tooltip
+        const rect = chartContainer.getBoundingClientRect();
+        const dataPoint = pointsData[pointIndex];
+        
+        tooltip.textContent = dataPoint.month;
+        tooltip.style.opacity = '1';
+        tooltip.style.visibility = 'visible';
+        
+        // Posicionar tooltip
+        const tooltipRect = tooltip.getBoundingClientRect();
+        tooltip.style.left = (rect.left + dataPoint.x) + 'px';
+        tooltip.style.top = (rect.top + dataPoint.y - tooltipRect.height - 10) + 'px';
+        tooltip.classList.remove('hidden');
+      });
+      
+      point.addEventListener('mouseleave', function() {
+        point.setAttribute('r', '2');
+        tooltip.classList.add('hidden');
+      });
+    });
+    
+    // Limpiar tooltip al descargar la página
+    window.addEventListener('beforeunload', function() {
+      if (tooltip && tooltip.parentNode) {
+        tooltip.parentNode.removeChild(tooltip);
+      }
+    });
+  });
+</script>

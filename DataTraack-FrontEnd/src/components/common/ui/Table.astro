@@ -1,0 +1,121 @@
+---
+// src/components/common/ui/Table.astro
+// Componente de tabla con soporte para modo oscuro
+
+interface Props {
+  striped?: boolean;
+  hoverable?: boolean;
+  compact?: boolean;
+  bordered?: boolean;
+  class?: string;
+}
+
+const { 
+  striped = true, 
+  hoverable = true,
+  compact = false,
+  bordered = true,
+  class: className = '' 
+} = Astro.props;
+
+// Construir clases dinámicamente
+const tableClasses = [
+  'min-w-full',
+  'divide-y',
+  'divide-gray-200',
+  'dark:divide-gray-700',
+  'bg-white',
+  'dark:bg-gray-800',
+  bordered ? 'border border-gray-200 dark:border-gray-700' : '',
+  'rounded-lg',
+  'overflow-hidden',
+  className
+].filter(Boolean).join(' ');
+
+const thClasses = [
+  'px-6',
+  compact ? 'py-2' : 'py-3',
+  'text-left',
+  'text-xs',
+  'font-medium',
+  'text-gray-500',
+  'dark:text-gray-400',
+  'uppercase',
+  'tracking-wider',
+  'bg-gray-50',
+  'dark:bg-gray-900/50',
+].join(' ');
+
+const tdClasses = [
+  'px-6',
+  compact ? 'py-2' : 'py-4',
+  'text-sm',
+  'text-gray-900',
+  'dark:text-gray-200',
+  'whitespace-nowrap',
+].join(' ');
+
+// Clases para las filas
+const trClasses = [
+  'group',
+  hoverable ? 'transition-colors hover:bg-gray-50 dark:hover:bg-gray-700/50' : '',
+  striped ? 'even:bg-gray-50 dark:even:bg-gray-900/25' : '',
+  'border-b',
+  'border-gray-200',
+  'dark:border-gray-700',
+  'last:border-0'
+].filter(Boolean).join(' ');
+---
+
+<div class="overflow-x-auto shadow-sm rounded-lg">
+  <table class={tableClasses}>
+    <thead>
+      <tr>
+        <slot name="thead-tr">
+          <slot name="th" />
+        </slot>
+      </tr>
+    </thead>
+    
+    <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+      <slot />
+    </tbody>
+    
+    <slot name="tfoot" />
+  </table>
+</div>
+
+<style is:global>
+  /* Estilos globales para los elementos de la tabla */
+  thead tr th {
+    @apply px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider bg-gray-50 dark:bg-gray-900/50;
+  }
+  
+  table tr td {
+    @apply px-6 py-4 text-sm text-gray-900 dark:text-gray-200 whitespace-nowrap;
+  }
+  
+  /* Versión compacta */
+  table.compact-table tr td {
+    @apply px-4 py-2;
+  }
+  
+  table.compact-table thead tr th {
+    @apply px-4 py-2;
+  }
+  
+  /* Estilos para filas */
+  tbody tr {
+    @apply border-b border-gray-200 dark:border-gray-700 last:border-0;
+  }
+  
+  /* Estilos para filas con hover */
+  tbody tr.hoverable {
+    @apply transition-colors hover:bg-gray-50 dark:hover:bg-gray-700/50;
+  }
+  
+  /* Estilos para filas alternadas (striped) */
+  tbody tr.striped:nth-child(even) {
+    @apply bg-gray-50 dark:bg-gray-900/25;
+  }
+</style>

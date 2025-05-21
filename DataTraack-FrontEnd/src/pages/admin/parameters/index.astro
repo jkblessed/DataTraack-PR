@@ -1,0 +1,413 @@
+---
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import EditParameterModal from '../../../components/admin/parameters/EditParameterModal.jsx';
+import FileUploadModal from '../../../components/admin/parameters/FileUploadModal.jsx';
+// Importar servicio de API
+import { parametersService } from '../../../services/api';
+
+// Detectar si estamos en desarrollo o producción
+const isDev = import.meta.env.DEV || Astro.url.hostname === 'localhost';
+
+// Datos simulados de parámetros (en producción vendrían de una base de datos)
+const parameters = [
+  {
+    id: '1',
+    client: 'NBS',
+    franchise_name: 'PETS',
+    location_number: '123',
+    days_per_week: 3,
+    hours_per_day: 3,
+    hourly_rate: 13.00,
+    payment_frequency: 'quincenal', // nueva propiedad
+    total_payment: 234.00 // calculado según la frecuencia
+  }
+  // Puedes añadir más elementos si lo deseas
+];
+
+// En producción, se cargarán los datos desde la API en el lado del cliente
+// Ver el script al final del archivo
+---
+
+<AdminLayout title="Parámetros de Pago - DataTraack">
+  <div class="px-4 py-6 sm:px-6 lg:px-8">
+    <div class="sm:flex sm:items-center sm:justify-between">
+      <h1 class="text-2xl font-semibold text-gray-900 dark:text-white">Parámetros de Pago</h1>
+      <div class="mt-4 sm:mt-0 sm:flex">
+        <button 
+          id="file-upload-button" 
+          class="mr-3 px-4 py-2 text-sm text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700"
+        >
+          Cargar Archivo
+        </button>
+        <a href="/admin/parameters/new" class="px-4 py-2 text-sm text-white bg-blue-600 dark:bg-blue-500 border border-transparent rounded-md shadow-sm hover:bg-blue-700 dark:hover:bg-blue-600">
+          Nuevo Parámetro
+        </a>
+      </div>
+    </div>
+    
+    <div class="mt-8">
+      <div class="p-4 mb-6 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-md text-blue-800 dark:text-blue-300">
+        <p>Los parámetros de pago definen los límites para cada cliente, franquicia y locación. El pago total se calcula automáticamente según la periodicidad seleccionada.</p>
+      </div>
+      
+      <!-- Estado de carga (se mostrará/ocultará con JavaScript) -->
+      <div id="loading-indicator" class="hidden flex justify-center items-center py-8">
+        <div class="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"></div>
+      </div>
+      
+      <!-- Mensaje de error (oculto inicialmente) -->
+      <div id="error-message" class="hidden p-4 mb-6 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-md text-red-800 dark:text-red-300">
+        No se pudieron cargar los parámetros. Intente nuevamente más tarde.
+      </div>
+      
+      <!-- Tabla de parámetros -->
+      <div id="parameters-table" class="overflow-x-auto shadow-md sm:rounded-lg">
+        <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+          <thead class="bg-gray-50 dark:bg-gray-800">
+            <tr>
+              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                Cliente
+              </th>
+              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                Nombre de Loc
+              </th>
+              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                Número de Loc
+              </th>
+              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                Días/Sem
+              </th>
+              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                Horas/Día
+              </th>
+              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                Pago/Hora
+              </th>
+              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                Periodicidad
+              </th>
+              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                Pago Total
+              </th>
+              <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                Acciones
+              </th>
+            </tr>
+          </thead>
+          <tbody class="bg-white dark:bg-gray-700 divide-y divide-gray-200 dark:divide-gray-600">
+            {parameters.map((param) => (
+              <tr>
+                <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white">
+                  {param.client}
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-300">
+                  {param.franchise_name}
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-300">
+                  {param.location_number}
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-300">
+                  {param.days_per_week}
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-300">
+                  {param.hours_per_day}
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-300">
+                  ${param.hourly_rate.toFixed(2)}
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-300 capitalize">
+                  {param.payment_frequency}
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white font-medium">
+                  ${param.total_payment.toFixed(2)}
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                  <button 
+                    type="button" 
+                    class="text-blue-600 dark:text-blue-400 hover:text-blue-900 dark:hover:text-blue-300 mr-4 edit-button" 
+                    data-id={param.id} 
+                    data-client={param.client}
+                    data-franchise={param.franchise_name} 
+                    data-location={param.location_number} 
+                    data-days={param.days_per_week} 
+                    data-hours={param.hours_per_day} 
+                    data-rate={param.hourly_rate} 
+                    data-frequency={param.payment_frequency}
+                    data-payment={param.total_payment}
+                  >
+                    Editar
+                  </button>
+                  <button 
+                    type="button" 
+                    class="text-red-600 dark:text-red-400 hover:text-red-900 dark:hover:text-red-300 delete-button" 
+                    data-id={param.id}
+                  >
+                    Eliminar
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      
+      <!-- Mensaje de no hay datos (oculto inicialmente) -->
+      <div id="no-data-message" class="hidden py-8 text-center text-gray-500 dark:text-gray-400">
+        No hay parámetros disponibles. Comience creando uno nuevo o cargando un archivo.
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de confirmación de eliminación -->
+  <div id="delete-modal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 flex items-center justify-center p-4 z-50">
+    <div class="bg-white dark:bg-gray-800 rounded-lg max-w-md w-full p-6 shadow-xl">
+      <h3 class="text-lg font-medium text-gray-900 dark:text-white mb-4">Confirmar eliminación</h3>
+      <p class="text-gray-700 dark:text-gray-300 mb-6">¿Estás seguro que deseas eliminar este parámetro? Esta acción no se puede deshacer.</p>
+      <div class="flex justify-end space-x-4">
+        <button id="cancel-delete" class="px-4 py-2 text-sm text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm hover:bg-gray-50 dark:hover:bg-gray-600">
+          Cancelar
+        </button>
+        <button id="confirm-delete" class="px-4 py-2 text-sm text-white bg-red-600 border border-transparent rounded-md shadow-sm hover:bg-red-700">
+          Eliminar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de edición -->
+  <EditParameterModal client:load />
+  
+  <!-- Modal de carga de archivos -->
+  <FileUploadModal client:load />
+</AdminLayout>
+
+<!-- Script para cargar datos en entorno de producción y manejar la tabla -->
+<script is:inline>
+  // Esperar a que se cargue el DOM para acceder a los servicios
+  document.addEventListener('DOMContentLoaded', async function() {
+    // Importación dinámica para el cliente
+    const { parametersService } = await import('../../../services/api');
+    
+    // Elementos del DOM
+    const tableContainer = document.getElementById('parameters-table');
+    const loadingIndicator = document.getElementById('loading-indicator');
+    const noDataMessage = document.getElementById('no-data-message');
+    const errorMessage = document.getElementById('error-message');
+    
+    // Función para cargar parámetros desde la API en producción
+    async function loadParameters() {
+      // Determinar si estamos en desarrollo
+      const isDev = window.location.hostname === 'localhost';
+      
+      // En modo desarrollo, los datos ya están cargados desde SSR
+      if (isDev) return;
+      
+      // En producción, cargamos datos dinámicamente
+      if (tableContainer) tableContainer.classList.add('hidden');
+      if (loadingIndicator) loadingIndicator.classList.remove('hidden');
+      
+      try {
+        // Obtener parámetros desde la API
+        const data = await parametersService.getParameters();
+        
+        // Si hay datos, construir tabla
+        if (data && data.length > 0) {
+          updateParametersTable(data);
+          if (tableContainer) tableContainer.classList.remove('hidden');
+        } else {
+          // No hay datos, mostrar mensaje
+          if (noDataMessage) noDataMessage.classList.remove('hidden');
+        }
+      } catch (error) {
+        console.error('Error al cargar parámetros:', error);
+        if (errorMessage) errorMessage.classList.remove('hidden');
+      } finally {
+        if (loadingIndicator) loadingIndicator.classList.add('hidden');
+      }
+    }
+    
+    // Función para actualizar la tabla con datos de la API
+    function updateParametersTable(data) {
+      const tbody = tableContainer?.querySelector('tbody');
+      if (!tbody) return;
+      
+      // Limpiar tabla
+      tbody.innerHTML = '';
+      
+      // Construir filas con los datos
+      data.forEach(param => {
+        const row = document.createElement('tr');
+        row.innerHTML = `
+          <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white">
+            ${param.client}
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-300">
+            ${param.franchise_name}
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-300">
+            ${param.location_number}
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-300">
+            ${param.days_per_week}
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-300">
+            ${param.hours_per_day}
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-300">
+            $${param.hourly_rate.toFixed(2)}
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-300 capitalize">
+            ${param.payment_frequency}
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white font-medium">
+            $${param.total_payment.toFixed(2)}
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+            <button 
+              type="button" 
+              class="text-blue-600 dark:text-blue-400 hover:text-blue-900 dark:hover:text-blue-300 mr-4 edit-button" 
+              data-id="${param.id}" 
+              data-client="${param.client}"
+              data-franchise="${param.franchise_name}" 
+              data-location="${param.location_number}" 
+              data-days="${param.days_per_week}" 
+              data-hours="${param.hours_per_day}" 
+              data-rate="${param.hourly_rate}" 
+              data-frequency="${param.payment_frequency}"
+              data-payment="${param.total_payment}"
+            >
+              Editar
+            </button>
+            <button 
+              type="button" 
+              class="text-red-600 dark:text-red-400 hover:text-red-900 dark:hover:text-red-300 delete-button" 
+              data-id="${param.id}"
+            >
+              Eliminar
+            </button>
+          </td>
+        `;
+        tbody.appendChild(row);
+      });
+      
+      // Volver a asignar event listeners a los botones
+      setupButtonListeners();
+    }
+    
+    // Configurar listeners para los botones de editar y eliminar
+    function setupButtonListeners() {
+      // Configurar botones de editar
+      document.querySelectorAll('.edit-button').forEach(button => {
+        button.addEventListener('click', function() {
+          // Disparar evento para abrir el modal de edición
+          const event = new CustomEvent('open-edit-modal', { 
+            detail: { 
+              parameterId: this.getAttribute('data-id'),
+              parameterData: {
+                id: this.getAttribute('data-id'),
+                client: this.getAttribute('data-client'),
+                franchise: this.getAttribute('data-franchise'),
+                location: this.getAttribute('data-location'),
+                daysPerWeek: this.getAttribute('data-days'),
+                hoursPerDay: this.getAttribute('data-hours'),
+                hourlyRate: this.getAttribute('data-rate'),
+                paymentFrequency: this.getAttribute('data-frequency'),
+                totalPayment: this.getAttribute('data-payment')
+              }
+            } 
+          });
+          document.dispatchEvent(event);
+        });
+      });
+      
+      // Configurar botones de eliminar
+      document.querySelectorAll('.delete-button').forEach(button => {
+        button.addEventListener('click', function() {
+          const parameterIdToDelete = this.getAttribute('data-id');
+          const deleteModal = document.getElementById('delete-modal');
+          
+          // Guardar ID en el botón de confirmar
+          const confirmButton = document.getElementById('confirm-delete');
+          if (confirmButton) {
+            confirmButton.setAttribute('data-id', parameterIdToDelete);
+          }
+          
+          // Mostrar modal
+          if (deleteModal) {
+            deleteModal.classList.remove('hidden');
+          }
+        });
+      });
+    }
+    
+    // Cargar datos cuando el documento esté listo
+    loadParameters();
+    setupButtonListeners();
+    
+    // Configurar botón de cancelar eliminación
+    const cancelButton = document.getElementById('cancel-delete');
+    if (cancelButton) {
+      cancelButton.addEventListener('click', function() {
+        const deleteModal = document.getElementById('delete-modal');
+        if (deleteModal) {
+          deleteModal.classList.add('hidden');
+        }
+      });
+    }
+    
+    // Configurar botón de confirmar eliminación
+    const confirmButton = document.getElementById('confirm-delete');
+    if (confirmButton) {
+      confirmButton.addEventListener('click', async function() {
+        const parameterIdToDelete = this.getAttribute('data-id');
+        const deleteModal = document.getElementById('delete-modal');
+        
+        // Determinar si estamos en desarrollo
+        const isDev = window.location.hostname === 'localhost';
+        
+        if (isDev) {
+          // En desarrollo, simular eliminación
+          console.log('Eliminar parámetro con ID:', parameterIdToDelete);
+          
+          // Ocultar modal después de simular operación
+          setTimeout(() => {
+            if (deleteModal) deleteModal.classList.add('hidden');
+            alert('Parámetro eliminado exitosamente');
+          }, 500);
+        } else {
+          // En producción, llamar a la API
+          try {
+            await parametersService.deleteParameter(parameterIdToDelete);
+            
+            // Cerrar modal
+            if (deleteModal) {
+              deleteModal.classList.add('hidden');
+            }
+            
+            // Recargar datos
+            loadParameters();
+            
+            // Mostrar mensaje de éxito
+            alert('Parámetro eliminado exitosamente');
+          } catch (error) {
+            console.error('Error al eliminar parámetro:', error);
+            alert('Error al eliminar parámetro');
+          }
+        }
+      });
+    }
+    
+    // Configurar botón de carga de archivos
+    const fileUploadButton = document.getElementById('file-upload-button');
+    if (fileUploadButton) {
+      fileUploadButton.addEventListener('click', function() {
+        // Disparar evento para abrir el modal de carga
+        document.dispatchEvent(new CustomEvent('open-file-upload-modal'));
+      });
+    }
+  });
+</script>
+
+<!-- Importar scripts externos -->
+<script is:inline src="/src/scripts/parameterActions.js"></script>
+<script is:inline src="/src/scripts/fileUpload.js"></script>

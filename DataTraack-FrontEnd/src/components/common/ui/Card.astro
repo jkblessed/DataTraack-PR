@@ -1,0 +1,39 @@
+---
+// Componente Card.astro - Tarjeta para mostrar información
+const { 
+  title, 
+  href = null, 
+  icon = null, 
+  class: className = '',
+  padding = 'p-6'
+} = Astro.props;
+
+// Construir wrapper adecuado según si es un enlace o div
+const WrapperTag = href ? 'a' : 'div';
+const wrapperProps = href ? { href } : {};
+---
+
+<WrapperTag
+  {...wrapperProps}
+  class:list={[
+    'bg-white dark:bg-gray-800 rounded-lg shadow border border-gray-100 dark:border-gray-700', 
+    href ? 'transition-shadow hover:shadow-lg' : '',
+    padding,
+    className
+  ]}
+>
+  {title && (
+    <div class="flex items-center mb-4">
+      {icon && (
+        <div class="mr-3">
+          <slot name="icon" />
+        </div>
+      )}
+      <h3 class="text-lg font-medium text-gray-900 dark:text-white">{title}</h3>
+    </div>
+  )}
+  
+  <div class="text-gray-800 dark:text-gray-200">
+    <slot />
+  </div>
+</WrapperTag>

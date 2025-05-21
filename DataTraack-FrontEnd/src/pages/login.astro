@@ -1,0 +1,39 @@
+---
+// Página de login
+import MainLayout from '../layouts/MainLayout.astro';
+import LoginForm from '../components/auth/LoginForm.jsx';
+
+// Obtener parámetro de rol si existe
+const { searchParams } = Astro.url;
+const role = searchParams.get('role') || '';
+---
+
+<MainLayout title="Iniciar Sesión - DataTraack">
+  <div class="min-h-[calc(100vh-64px-64px)] flex items-center justify-center bg-gray-50 dark:bg-gray-800 py-12 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-md w-full space-y-8">
+      <div>
+        <!-- Logo o imagen va aquí -->
+        <div class="mx-auto h-12 w-12 flex items-center justify-center rounded-full bg-blue-100 dark:bg-blue-900">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-blue-600 dark:text-blue-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+          </svg>
+        </div>
+        <h2 class="mt-6 text-center text-3xl font-extrabold text-gray-900 dark:text-white">
+          Iniciar Sesión en DataTraack
+        </h2>
+        <p class="mt-2 text-center text-sm text-gray-600 dark:text-gray-300">
+          {role === 'admin' ? 'Portal Administrativo' : role === 'employee' ? 'Portal de Nómina' : 'Sistema de Gestión de Nómina'}
+        </p>
+      </div>
+      
+      <!-- Formulario de login (interactivo con React) -->
+      <LoginForm client:load preselectedRole={role} />
+      
+      <div class="text-center text-sm">
+        <p class="text-gray-600 dark:text-gray-300">
+          Si olvidaste tu contraseña, contacta al administrador del sistema.
+        </p>
+      </div>
+    </div>
+  </div>
+</MainLayout>

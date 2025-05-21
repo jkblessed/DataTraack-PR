@@ -1,0 +1,82 @@
+---
+// src/components/dashboard/KPIMetrics.astro
+// Componente para mostrar los indicadores clave de desempeño (KPIs) de nómina
+import { formatValue, isTrendPositive, getTrendClasses, getTrendIcon } from '../../scripts/components/kpiUtils.js';
+import Card from '@components/common/ui/Card.astro';
+
+// Props que recibe el componente
+const { metrics } = Astro.props;
+---
+
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+  {metrics.map((metric: any) => {
+    const trendClasses = getTrendClasses(metric.name, metric.trend);
+    const trendIcon = getTrendIcon(metric.trend);
+    const formattedValue = formatValue(metric.value, metric.format);
+    const isPositive = isTrendPositive(metric.name, metric.trend);
+    
+    return (
+      <Card padding="p-3 sm:p-4" class="transition-all duration-300 hover:shadow-md hover:-translate-y-0.5">
+        {/* Encabezado con nombre y tendencia */}
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-sm font-medium text-gray-700 dark:text-gray-300 pr-2">{metric.name}</h3>
+          <div class={`inline-flex items-center space-x-1 text-xs px-1.5 sm:px-2 py-1 rounded-full whitespace-nowrap ${trendClasses}`}>
+            <span class="inline-flex items-center">
+              <Fragment set:html={trendIcon} />
+            </span>
+            <span>{Math.abs(metric.changePercentage).toFixed(1)}%</span>
+          </div>
+        </div>
+        
+        {/* Valor principal y comparación */}
+        <div class="flex flex-col xs:flex-row xs:items-end xs:space-x-2 mb-2">
+          <div class="text-xl sm:text-2xl font-semibold text-gray-900 dark:text-white leading-tight">
+            {formattedValue}
+          </div>
+          <div class="text-xs text-gray-500 dark:text-gray-400 mt-1 xs:mt-0 xs:mb-1">
+            vs período anterior
+          </div>
+        </div>
+        
+        {/* Barra de progreso y metas */}
+        <div class="mt-2 sm:mt-4">
+          <div class="h-1.5 w-full bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
+            <div 
+              class={`h-full rounded-full transition-all duration-1000 ${isPositive ? 'bg-green-500 dark:bg-green-600' : 'bg-red-500 dark:bg-red-600'}`} 
+              style={`width: ${Math.min(Math.abs(metric.changePercentage) * 5, 100)}%`}
+            ></div>
+          </div>
+          <div class="mt-1 text-xs text-gray-500 dark:text-gray-400 flex flex-col sm:flex-row sm:justify-between">
+            <span class="mb-1">Meta: {formatValue(metric.target || (metric.format === 'percentage' ? 100 : metric.value * 1.1), metric.format)}</span>
+            <span class={`${isPositive ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'} mb-1`}>
+              {isPositive ? 'Mejor que lo esperado' : 'Por debajo de lo esperado'}
+            </span>
+          </div>
+        </div>
+      </Card>
+    );
+  })}
+</div>
+
+<style>
+  /* Breakpoint personalizado para pantallas muy pequeñas */
+  @media (min-width: 400px) {
+    .xs\:flex-row {
+      flex-direction: row;
+    }
+    .xs\:items-end {
+      align-items: flex-end;
+    }
+    .xs\:space-x-2 > * + * {
+      margin-left: 0.5rem;
+    }
+    .xs\:mt-0 {
+      margin-top: 0;
+    }
+    .xs\:mb-1 {
+      margin-bottom: 0.25rem;
+    }
+  }
+</style>
+
+<script src="../../scripts/components/kpiMetrics.js"></script>

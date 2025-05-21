@@ -1,0 +1,21 @@
+---
+/**
+ * Wrapper para el componente PayrollForm de React
+ * 
+ * Este componente sigue las mejores prácticas de Astro para la integración
+ * con componentes de React, permitiendo una clara separación de responsabilidades
+ * y mejorando la interoperabilidad entre los diferentes frameworks.
+ */
+
+// Importar el componente React que será envuelto
+import PayrollForm from './PayrollForm.jsx';
+
+// Aquí podríamos añadir lógica del lado del servidor si fuera necesario
+// Por ejemplo, obtener datos iniciales que se pasarían como props al componente React
+---
+
+<!-- 
+  Renderizar el componente React con el directivo client:load 
+  Este directivo indica que el componente se hidratará tan pronto como se cargue la página
+-->
+<PayrollForm client:load />

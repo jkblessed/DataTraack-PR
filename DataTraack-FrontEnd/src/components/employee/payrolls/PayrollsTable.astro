@@ -1,0 +1,126 @@
+---
+// Componente PayrollsTable.astro - Tabla para mostrar nóminas
+const { payrolls = [] } = Astro.props;
+
+// Mapeo directo de estados a clases y traducciones
+const statusClasses = {
+  pending: 'bg-yellow-100 text-yellow-800',
+  approved: 'bg-green-100 text-green-800',
+  rejected: 'bg-red-100 text-red-800',
+  paid: 'bg-blue-100 text-blue-800'
+};
+
+const statusTranslations = {
+  pending: 'Pendiente',
+  approved: 'Aprobado',
+  rejected: 'Rechazado',
+  paid: 'Pagado'
+};
+
+// Generar las filas de la tabla
+let tableRows = '';
+
+if (payrolls.length === 0) {
+  tableRows = `
+    <tr>
+      <td colspan="7" class="px-6 py-4 text-center text-sm text-gray-500">
+        No hay nóminas registradas
+      </td>
+    </tr>
+  `;
+} else {
+  let rows = [];
+  
+  for (let i = 0; i < payrolls.length; i++) {
+    const payroll = payrolls[i];
+    
+    // Obtener la clase de estado de manera segura
+    let statusClass = 'bg-gray-100 text-gray-800'; // Valor por defecto
+    if (payroll.status === 'pending') statusClass = statusClasses.pending;
+    if (payroll.status === 'approved') statusClass = statusClasses.approved;
+    if (payroll.status === 'rejected') statusClass = statusClasses.rejected;
+    if (payroll.status === 'paid') statusClass = statusClasses.paid;
+    
+    // Obtener el texto traducido de manera segura
+    let statusText = payroll.status; // Valor por defecto
+    if (payroll.status === 'pending') statusText = statusTranslations.pending;
+    if (payroll.status === 'approved') statusText = statusTranslations.approved;
+    if (payroll.status === 'rejected') statusText = statusTranslations.rejected;
+    if (payroll.status === 'paid') statusText = statusTranslations.paid;
+    
+    // Determinar si mostrar el enlace de edición
+    let editLink = '';
+    if (payroll.status === 'pending') {
+      editLink = `
+        <a href="/employee/payrolls/${payroll.id}/edit" class="text-indigo-600 hover:text-indigo-900">
+          Editar
+        </a>
+      `;
+    }
+    
+    rows.push(`
+      <tr>
+        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+          ${payroll.contractor_name}
+        </td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+          ${payroll.franchise_code}
+        </td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+          ${payroll.location_number}
+        </td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+          ${payroll.days_worked}
+        </td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 font-medium">
+          $${payroll.payment_amount.toFixed(2)}
+        </td>
+        <td class="px-6 py-4 whitespace-nowrap">
+          <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${statusClass}">
+            ${statusText}
+          </span>
+        </td>
+        <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+          <a href="/employee/payrolls/${payroll.id}" class="text-blue-600 hover:text-blue-900 mr-4">
+            Ver
+          </a>
+          ${editLink}
+        </td>
+      </tr>
+    `);
+  }
+  
+  tableRows = rows.join('');
+}
+---
+
+<div class="overflow-x-auto shadow-md sm:rounded-lg">
+  <table class="min-w-full divide-y divide-gray-200">
+    <thead class="bg-gray-50">
+      <tr>
+        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+          Contratista
+        </th>
+        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+          Franquicia
+        </th>
+        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+          Locación
+        </th>
+        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+          Días Trabajados
+        </th>
+        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+          Monto a Pagar
+        </th>
+        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+          Estado
+        </th>
+        <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+          Acciones
+        </th>
+      </tr>
+    </thead>
+    <tbody class="bg-white divide-y divide-gray-200" set:html={tableRows} />
+  </table>
+</div>

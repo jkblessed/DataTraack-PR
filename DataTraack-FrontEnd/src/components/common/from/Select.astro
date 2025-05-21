@@ -1,0 +1,96 @@
+---
+// Componente Select.astro - Campo de selección
+const {
+  id,
+  name,
+  label,
+  options = [],
+  value = '',
+  placeholder = 'Seleccionar...',
+  required = false,
+  disabled = false,
+  help = '',
+  error = '',
+  class: className = ''
+} = Astro.props;
+
+const hasError = error !== '';
+
+// Generar las opciones del select en el frontmatter
+let optionsHtml = `<option value="">${placeholder}</option>`;
+for (let i = 0; i < options.length; i++) {
+  const option = options[i];
+  const selectedAttr = value === option.value ? 'selected' : '';
+  optionsHtml += `<option value="${option.value}" ${selectedAttr}>${option.label}</option>`;
+}
+
+// Preparar la etiqueta si existe
+let labelHtml = '';
+if (label) {
+  labelHtml = `
+    <label for="${id}" class="block text-sm font-medium text-gray-700">
+      ${label}
+      ${required ? '<span class="text-red-600">*</span>' : ''}
+    </label>
+  `;
+}
+
+// Preparar mensaje de error o ayuda
+let messageHtml = '';
+if (hasError) {
+  messageHtml = `<p class="mt-2 text-sm text-red-600">${error}</p>`;
+} else if (help) {
+  messageHtml = `<p class="mt-2 text-sm text-gray-500">${help}</p>`;
+}
+
+// Preparar clases para el select
+const selectClasses = [
+  'block w-full pl-3 pr-10 py-2 text-base sm:text-sm rounded-md appearance-none'
+];
+
+if (hasError) {
+  selectClasses.push('border-red-300 text-red-900 placeholder-red-300 focus:ring-red-500 focus:border-red-500');
+} else {
+  selectClasses.push('border-gray-300 focus:ring-blue-500 focus:border-blue-500');
+}
+
+if (disabled) {
+  selectClasses.push('bg-gray-50 text-gray-500');
+}
+
+const selectClassList = selectClasses.join(' ');
+
+// Icono de error condicional
+const errorIconHtml = hasError ? `
+  <div class="absolute inset-y-0 right-0 pr-8 flex items-center pointer-events-none">
+    <svg class="h-5 w-5 text-red-500" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+      <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd" />
+    </svg>
+  </div>
+` : '';
+---
+
+<div class={className}>
+  <Fragment set:html={labelHtml} />
+  <div class="mt-1 relative">
+    <select
+      id={id}
+      name={name}
+      required={required}
+      disabled={disabled}
+      class={selectClassList}
+    >
+      <Fragment set:html={optionsHtml} />
+    </select>
+    
+    <div class="absolute inset-y-0 right-0 flex items-center pr-2 pointer-events-none">
+      <svg class="h-5 w-5 text-gray-400" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+        <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
+      </svg>
+    </div>
+    
+    <Fragment set:html={errorIconHtml} />
+  </div>
+  
+  <Fragment set:html={messageHtml} />
+</div>

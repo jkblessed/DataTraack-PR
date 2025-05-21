@@ -1,0 +1,236 @@
+---
+// src/pages/admin/dashboard.astro
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import SummaryCards from '../../components/dashboard/SummaryCards.astro';
+import PayrollChart from '../../components/dashboard/PayrollChart.astro';
+import AlertsPanel from '../../components/dashboard/AlertsPanel.astro';
+import RemindersWidget from '../../components/dashboard/RemindersWidget.astro';
+import DepartmentDistribution from '../../components/dashboard/DepartmentDistribution.astro';
+import KPIMetrics from '../../components/dashboard/KPIMetrics.astro';
+import NotificationCenter from '../../components/dashboard/NotificationCenter.astro';
+import EmployeeChanges from '../../components/dashboard/EmployeeChanges.astro';
+import Card from '../../components/common/ui/Card.astro';
+import Button from '../../components/common/ui/Button.astro';
+
+// Datos de ejemplo - En producción, estos vendrían de una API o Base de Datos
+const payrollData = {
+  currentMonth: {
+    total: 287500,
+    employees: 42,
+    pendingPayments: 3,
+    avgSalary: 6845.24
+  },
+  previousMonth: {
+    total: 275000,
+    employees: 40,
+    pendingPayments: 1,
+    avgSalary: 6875.00
+  },
+  yearToDate: {
+    total: 1437500,
+    avgMonthly: 287500
+  },
+  departments: [
+    { name: 'Administración', total: 52500, employees: 5 },
+    { name: 'Ventas', total: 87500, employees: 12 },
+    { name: 'Desarrollo', total: 105000, employees: 15 },
+    { name: 'Marketing', total: 42500, employees: 10 }
+  ],
+  monthlyTrends: [
+    { month: 'Enero', total: 275000 },
+    { month: 'Febrero', total: 275000 },
+    { month: 'Marzo', total: 280000 },
+    { month: 'Abril', total: 282500 },
+    { month: 'Mayo', total: 287500 }
+  ]
+};
+
+const alerts = [
+  { 
+    id: 1, 
+    type: 'warning', 
+    message: 'Tres pagos pendientes para este mes', 
+    date: new Date(), 
+    resolved: false 
+  },
+  { 
+    id: 2, 
+    type: 'info', 
+    message: 'Nuevas políticas de bonificación aprobadas', 
+    date: new Date(Date.now() - 86400000), 
+    resolved: false 
+  },
+  { 
+    id: 3, 
+    type: 'error', 
+    message: 'Error en cálculo de impuestos del empleado #12', 
+    date: new Date(Date.now() - 172800000), 
+    resolved: false 
+  }
+];
+
+const reminders = [
+  { 
+    id: 1, 
+    title: 'Declaración mensual de impuestos', 
+    dueDate: new Date(new Date().getFullYear(), new Date().getMonth(), 20), 
+    priority: 'high' 
+  },
+  { 
+    id: 2, 
+    title: 'Revisión trimestral de nómina', 
+    dueDate: new Date(new Date().getFullYear(), new Date().getMonth() + 1, 15), 
+    priority: 'medium' 
+  },
+  { 
+    id: 3, 
+    title: 'Actualización de contratos laborales', 
+    dueDate: new Date(new Date().getFullYear(), new Date().getMonth(), 30), 
+    priority: 'medium' 
+  }
+];
+
+const recentEmployeeChanges = [
+  { 
+    id: 101, 
+    name: 'Ana Martínez', 
+    action: 'hired', 
+    department: 'Desarrollo', 
+    date: new Date(Date.now() - 345600000) 
+  },
+  { 
+    id: 102, 
+    name: 'Carlos Sánchez', 
+    action: 'hired', 
+    department: 'Ventas', 
+    date: new Date(Date.now() - 432000000) 
+  },
+  { 
+    id: 103, 
+    name: 'Laura Jiménez', 
+    action: 'terminated', 
+    department: 'Marketing', 
+    date: new Date(Date.now() - 259200000) 
+  }
+];
+
+const kpis = [
+  { 
+    name: 'Costo por Empleado', 
+    value: 6845.24, 
+    changePercentage: 2.5, 
+    trend: 'up', 
+    format: 'currency' 
+  },
+  { 
+    name: 'Rotación de Personal', 
+    value: 3.2, 
+    changePercentage: -1.2, 
+    trend: 'down', 
+    format: 'percentage' 
+  },
+  { 
+    name: 'Cumplimiento de Pagos', 
+    value: 96.8, 
+    changePercentage: -0.5, 
+    trend: 'down', 
+    format: 'percentage' 
+  },
+  { 
+    name: 'Eficiencia de Nómina', 
+    value: 98.7, 
+    changePercentage: 0.7, 
+    trend: 'up', 
+    format: 'percentage' 
+  }
+];
+
+// Título de la página
+const pageTitle = "Dashboard de Nóminas | Panel de Administración";
+---
+
+<AdminLayout title={pageTitle}>
+  <div class="min-h-0 px-3 sm:px-4 md:px-6 py-4 sm:py-6 max-w-7xl mx-auto pb-8">
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6">
+      <h1 class="text-xl sm:text-2xl font-semibold text-gray-900 dark:text-white m-0">Dashboard de Nóminas</h1>
+      <div class="flex items-center gap-2 mt-3 sm:mt-0 w-full sm:w-auto">
+        <label for="date-range" class="font-medium text-gray-700 dark:text-gray-300 text-sm sm:text-base">Periodo:</label>
+        <select id="date-range" name="date-range" 
+                class="flex-grow sm:flex-grow-0 py-1 sm:py-2 px-2 sm:px-4 rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 
+                       text-sm text-gray-800 dark:text-gray-200 cursor-pointer">
+          <option value="current-month">Mes Actual</option>
+          <option value="previous-month">Mes Anterior</option>
+          <option value="quarter">Trimestre Actual</option>
+          <option value="year-to-date">Año hasta la fecha</option>
+        </select>
+      </div>
+    </header>
+
+    <!-- Summary Cards -->
+    <section class="mb-6">
+      <SummaryCards data={payrollData.currentMonth} previous={payrollData.previousMonth} />
+    </section>
+
+    <!-- Dashboard Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 mb-6">
+      <!-- Payroll Chart - Span 2 columns en pantallas medianas y grandes -->
+      <Card title="Tendencia de Nómina" class="md:col-span-2">
+        <PayrollChart data={payrollData.monthlyTrends} />
+      </Card>
+
+      <!-- KPI Metrics -->
+      <Card title="Indicadores Clave">
+        <KPIMetrics metrics={kpis} />
+      </Card>
+
+      <!-- Department Distribution - Span 2 columns en pantallas medianas y grandes -->
+      <Card title="Distribución por Departamento" class="md:col-span-2">
+        <DepartmentDistribution departments={payrollData.departments} />
+      </Card>
+
+      <!-- Alerts Panel -->
+      <Card title="Alertas" padding="p-3 sm:p-4">
+        <AlertsPanel alerts={alerts} />
+      </Card>
+
+      <!-- Reminders Widget -->
+      <Card title="Recordatorios" padding="p-3 sm:p-4">
+        <RemindersWidget reminders={reminders} />
+      </Card>
+
+      <!-- Employee Changes -->
+      <Card title="Cambios de Personal" padding="p-3 sm:p-4">
+        <EmployeeChanges changes={recentEmployeeChanges} />
+      </Card>
+    </div>
+
+    <!-- Notifications -->
+    <Card title="Centro de Notificaciones" padding="p-3 sm:p-4" class="mb-2">
+      <NotificationCenter />
+    </Card>
+  </div>
+</AdminLayout>
+
+<style>
+  /* Asegurarse de que el contenido no fuerza scroll innecesario */
+  :global(html), :global(body) {
+    height: 100%;
+    max-height: 100%;
+    overflow-x: hidden;
+  }
+  
+  :global(body) {
+    display: flex;
+    flex-direction: column;
+  }
+  
+  :global(#app) {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+</style>
+
+<script src="../../scripts/components/dashboard.js"></script>

@@ -1,0 +1,21 @@
+---
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import ParameterForm from '../../../components/admin/parameters/ParameterForm.jsx';
+---
+
+<AdminLayout title="Nuevo Parámetro - DataTraack">
+  <div class="px-4 py-6 sm:px-6 lg:px-8">
+    <div class="flex items-center justify-between mb-6">
+      <h1 class="text-2xl font-semibold text-gray-900 dark:text-white">Nuevo Parámetro</h1>
+      <a href="/admin/parameters" class="px-4 py-2 text-sm text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700">
+        Volver
+      </a>
+    </div>
+    
+    <div class="bg-white dark:bg-gray-800 shadow overflow-hidden sm:rounded-lg">
+      <div class="px-4 py-5 sm:p-6">
+        <ParameterForm client:load />
+      </div>
+    </div>
+  </div>
+</AdminLayout>

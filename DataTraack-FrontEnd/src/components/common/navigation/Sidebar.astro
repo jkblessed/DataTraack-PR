@@ -1,0 +1,70 @@
+---
+// src/components/common/Sidebar.astro
+// Componente reutilizable para la barra lateral de navegación
+
+// Recibir los items de navegación como prop
+export interface NavItem {
+  name: string;
+  href: string;
+  icon: string;
+}
+
+const { navItems = [] } = Astro.props;
+
+// Valores por defecto si no se proporcionan navItems
+const defaultNavItems: NavItem[] = [
+  { name: 'Dashboard', href: '/admin/dashboard', icon: 'home' },
+  { name: 'Parámetros', href: '/admin/parameters', icon: 'adjustments' },
+  { name: 'Reportes', href: '/admin/reports', icon: 'chart-bar' },
+  { name: 'Configuración', href: '/admin/settings', icon: 'cog' },
+];
+
+// Usar los items de navegación proporcionados o los predeterminados
+const itemsToDisplay = navItems.length > 0 ? navItems : defaultNavItems;
+---
+
+<aside id="sidebar" class="sidebar-transition bg-white dark:bg-gray-800 shadow-md flex-shrink-0 w-64">
+  <div class="p-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
+    <div class="flex items-center">
+      <h1 class="text-xl font-bold text-blue-800 dark:text-blue-400">DataTraack</h1>
+    </div>
+  </div>
+  <nav class="p-4">
+    <ul class="space-y-2">
+        {itemsToDisplay.map((navItem: NavItem) => (
+        <li>
+          <a href={navItem.href} class="flex items-center p-2 text-gray-700 dark:text-gray-300 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700">
+            <span class="mr-3 text-lg">{navItem.icon === 'home' && '🏠'}
+            {navItem.icon === 'adjustments' && '⚙️'}
+            {navItem.icon === 'chart-bar' && '📊'}
+            {navItem.icon === 'cog' && '🔧'}</span>
+            <span class="sidebar-text">{navItem.name}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </nav>
+</aside>
+
+<style>
+  /* Estilos para la transición del sidebar */
+  .sidebar-transition {
+    transition: width 0.3s ease, transform 0.3s ease;
+  }
+  
+  /* Estilos para texto que se oculta/muestra según el estado del sidebar */
+  .sidebar-text {
+    transition: opacity 0.2s ease;
+  }
+  
+  /* Ocultar texto en sidebar colapsado */
+  :global(.sidebar-collapsed .sidebar-text) {
+    opacity: 0;
+    white-space: nowrap;
+  }
+</style>
+
+<script>
+  // Importar el script específico del sidebar
+  import "../../../scripts/components/sidebar.js";
+</script>

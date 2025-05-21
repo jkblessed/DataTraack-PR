@@ -1,0 +1,205 @@
+---
+// src/components/dashboard/NotificationCenter.astro
+// Centro de notificaciones para el dashboard de nóminas
+import { formatRelativeTime, getNotificationIcon, getNotificationClasses } from '../../scripts/components/notificationUtils.js';
+import Button from '@components/common/ui/Button.astro';
+
+// Datos de ejemplo para notificaciones
+// En producción, estos vendrían de una base de datos o API
+const notifications = [
+  {
+    id: 'notif-001',
+    type: 'info',
+    title: 'Nueva política de compensaciones',
+    message: 'Se ha publicado la nueva política de compensaciones para el 2025. Revisa los cambios importantes que afectarán el cálculo de nómina del próximo mes.',
+    date: new Date(Date.now() - 3600000 * 2), // 2 horas atrás
+    read: false,
+    actions: [
+      { label: 'Ver documento', url: '#', primary: true },
+      { label: 'Marcar como leído', action: 'mark-read', primary: false }
+    ]
+  },
+  {
+    id: 'notif-002',
+    type: 'warning',
+    title: 'Próximo cierre de nómina',
+    message: 'El cierre de nómina para este mes será el día 28 a las 15:00 hrs. Asegúrate de procesar todos los cambios antes de esa fecha.',
+    date: new Date(Date.now() - 3600000 * 8), // 8 horas atrás
+    read: false,
+    actions: [
+      { label: 'Revisar pendientes', url: '#', primary: true }
+    ]
+  },
+  {
+    id: 'notif-003',
+    type: 'success',
+    title: 'Nómina procesada correctamente',
+    message: 'La nómina del período anterior ha sido procesada y enviada a los bancos sin errores. Los empleados recibirán su pago en las próximas 24 horas.',
+    date: new Date(Date.now() - 3600000 * 24), // 1 día atrás
+    read: true,
+    actions: [
+      { label: 'Ver reporte', url: '#', primary: false }
+    ]
+  },
+  {
+    id: 'notif-004',
+    type: 'error',
+    title: 'Error en cálculo de impuestos',
+    message: 'Se ha detectado un error en el cálculo de impuestos para 3 empleados. El sistema ha marcado estas entradas para revisión manual.',
+    date: new Date(Date.now() - 3600000 * 36), // 1.5 días atrás
+    read: true,
+    actions: [
+      { label: 'Ver detalles', url: '#', primary: true },
+      { label: 'Ignorar', action: 'dismiss', primary: false }
+    ]
+  }
+];
+
+// Separar notificaciones no leídas y leídas
+const unreadNotifications = notifications.filter(n => !n.read);
+const readNotifications = notifications.filter(n => n.read);
+---
+
+<div>
+  <div class="flex justify-between items-center mb-4">
+    <div class="flex items-center">
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-gray-600 dark:text-gray-400 mr-2" viewBox="0 0 20 20" fill="currentColor">
+        <path d="M10 2a6 6 0 00-6 6v3.586l-.707.707A1 1 0 004 14h12a1 1 0 00.707-1.707L16 11.586V8a6 6 0 00-6-6zM10 18a3 3 0 01-3-3h6a3 3 0 01-3 3z" />
+      </svg>
+      <h3 class="text-lg font-medium text-gray-900 dark:text-white">Notificaciones</h3>
+      {unreadNotifications.length > 0 && (
+        <span class="ml-2 px-2 py-0.5 text-xs rounded-full bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200">
+          {unreadNotifications.length} nuevas
+        </span>
+      )}
+    </div>
+    <button class="text-sm text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300" id="mark-all-read">
+      Marcar todo como leído
+    </button>
+  </div>
+  
+  <div class="space-y-3 mb-4">
+    {unreadNotifications.length === 0 && readNotifications.length === 0 ? (
+      <div class="p-4 text-center bg-gray-50 dark:bg-gray-800/50 rounded-lg">
+        <p class="text-gray-600 dark:text-gray-400">No tienes notificaciones pendientes.</p>
+      </div>
+    ) : (
+      <>
+        {/* Notificaciones no leídas */}
+        {unreadNotifications.length > 0 && (
+          <div>
+            <h4 class="text-sm font-medium text-gray-500 dark:text-gray-400 mb-2">No leídas</h4>
+            {unreadNotifications.map((notificationItem) => (
+              <div 
+                class={`${getNotificationClasses(notificationItem.type, notificationItem.read)} rounded-lg p-4 mb-3 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md`} 
+                data-id={notificationItem.id}
+              >
+                <div class="flex">
+                  <div class="flex-shrink-0 mr-3">
+                    <Fragment set:html={getNotificationIcon(notificationItem.type)} />
+                  </div>
+                  <div class="flex-grow">
+                    <div class="flex justify-between items-start">
+                      <h4 class="text-sm font-medium text-gray-900 dark:text-white">{notificationItem.title}</h4>
+                      <span class="text-xs text-gray-500 dark:text-gray-400">{formatRelativeTime(notificationItem.date)}</span>
+                    </div>
+                    <p class="text-sm text-gray-600 dark:text-gray-300 mt-1">{notificationItem.message}</p>
+                    
+                    {notificationItem.actions && notificationItem.actions.length > 0 && (
+                      <div class="mt-3 flex space-x-2">
+                        {notificationItem.actions.map((actionItem) => (
+                          actionItem.url ? (
+                            <a 
+                              href={actionItem.url} 
+                              class={`inline-flex items-center px-3 py-1 text-xs font-medium rounded transition-colors duration-200 ${actionItem.primary ? 'bg-blue-100 text-blue-700 hover:bg-blue-200 dark:bg-blue-900/40 dark:text-blue-300 dark:hover:bg-blue-900/60' : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600'}`}
+                            >
+                              {actionItem.label}
+                            </a>
+                          ) : (
+                            <button 
+                              class={`action-button inline-flex items-center px-3 py-1 text-xs font-medium rounded transition-colors duration-200 ${actionItem.primary ? 'bg-blue-100 text-blue-700 hover:bg-blue-200 dark:bg-blue-900/40 dark:text-blue-300 dark:hover:bg-blue-900/60' : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600'}`}
+                              data-action={actionItem.action}
+                              data-notification-id={notificationItem.id}
+                            >
+                              {actionItem.label}
+                            </button>
+                          )
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+        
+        {/* Notificaciones leídas */}
+        {readNotifications.length > 0 && (
+          <div>
+            <h4 class="text-sm font-medium text-gray-500 dark:text-gray-400 mb-2">Anteriores</h4>
+            {readNotifications.map((notificationItem) => (
+              <div 
+                class={`${getNotificationClasses(notificationItem.type, notificationItem.read)} rounded-lg p-4 mb-3 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md`} 
+                data-id={notificationItem.id}
+              >
+                <div class="flex">
+                  <div class="flex-shrink-0 mr-3">
+                    <Fragment set:html={getNotificationIcon(notificationItem.type)} />
+                  </div>
+                  <div class="flex-grow">
+                    <div class="flex justify-between items-start">
+                      <h4 class="text-sm font-medium text-gray-700 dark:text-gray-300">{notificationItem.title}</h4>
+                      <span class="text-xs text-gray-500 dark:text-gray-400">{formatRelativeTime(notificationItem.date)}</span>
+                    </div>
+                    <p class="text-sm text-gray-600 dark:text-gray-400 mt-1">{notificationItem.message}</p>
+                    
+                    {notificationItem.actions && notificationItem.actions.length > 0 && (
+                      <div class="mt-3 flex space-x-2">
+                        {notificationItem.actions.map((actionItem) => (
+                          actionItem.url ? (
+                            <a 
+                              href={actionItem.url} 
+                              class={`inline-flex items-center px-3 py-1 text-xs font-medium rounded transition-colors duration-200 ${actionItem.primary ? 'bg-blue-100 text-blue-700 hover:bg-blue-200 dark:bg-blue-900/40 dark:text-blue-300 dark:hover:bg-blue-900/60' : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600'}`}
+                            >
+                              {actionItem.label}
+                            </a>
+                          ) : (
+                            <button 
+                              class={`action-button inline-flex items-center px-3 py-1 text-xs font-medium rounded transition-colors duration-200 ${actionItem.primary ? 'bg-blue-100 text-blue-700 hover:bg-blue-200 dark:bg-blue-900/40 dark:text-blue-300 dark:hover:bg-blue-900/60' : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600'}`}
+                              data-action={actionItem.action}
+                              data-notification-id={notificationItem.id}
+                            >
+                              {actionItem.label}
+                            </button>
+                          )
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </>
+    )}
+  </div>
+  
+  <div class="border-t border-gray-200 dark:border-gray-700 pt-3 flex justify-between">
+    <button class="text-sm text-gray-600 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-300 flex items-center">
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+      </svg>
+      Limpiar todo
+    </button>
+    <a href="#" class="text-sm text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 flex items-center">
+      Ver todas
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 ml-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+      </svg>
+    </a>
+  </div>
+</div>
+
+<script src="../../scripts/components/notificationCenter.js"></script>

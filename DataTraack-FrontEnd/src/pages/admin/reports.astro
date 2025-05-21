@@ -1,0 +1,298 @@
+---
+// src/pages/admin/reports.astro
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import Card from "../../components/common/ui/Card.astro";
+import Button from "../../components/common/ui/Button.astro";
+import Table from "../../components/common/ui/Table.astro";
+import Alert from "../../components/common/ui/Alert.astro";
+
+// Datos de ejemplo para clientes
+const mockClients = [
+  {
+    id: 1,
+    name: "Empresa ABC",
+    locations: 3,
+    employees: 45,
+    lastPayroll: "2025-05-01",
+    status: "Pagado",
+    pendingPayments: 0
+  },
+  {
+    id: 2,
+    name: "Corporación XYZ",
+    locations: 5,
+    employees: 78,
+    lastPayroll: "2025-05-05",
+    status: "Pendiente",
+    pendingPayments: 2
+  },
+  {
+    id: 3,
+    name: "Industrias 123",
+    locations: 2,
+    employees: 23,
+    lastPayroll: "2025-04-25",
+    status: "Pagado",
+    pendingPayments: 0
+  },
+  {
+    id: 4,
+    name: "Servicios Globales",
+    locations: 8,
+    employees: 120,
+    lastPayroll: "2025-05-02",
+    status: "Parcial",
+    pendingPayments: 3
+  }
+];
+
+// Datos de ejemplo para historial de nóminas
+const mockPayrolls = [
+  {
+    id: 101,
+    client: "Empresa ABC",
+    location: "Sede Central",
+    period: "Mayo 2025",
+    employees: 15,
+    amount: 45000,
+    status: "Pagado",
+    date: "2025-05-10",
+    downloadUrl: "#"
+  },
+  {
+    id: 102,
+    client: "Empresa ABC",
+    location: "Sucursal Norte",
+    period: "Mayo 2025",
+    employees: 12,
+    amount: 36000,
+    status: "Pagado",
+    date: "2025-05-08",
+    downloadUrl: "#"
+  },
+  {
+    id: 103,
+    client: "Corporación XYZ",
+    location: "Oficina Principal",
+    period: "Mayo 2025",
+    employees: 30,
+    amount: 90000,
+    status: "Pendiente",
+    date: "-",
+    downloadUrl: "#"
+  },
+  {
+    id: 104,
+    client: "Industrias 123",
+    location: "Planta Este",
+    period: "Abril 2025",
+    employees: 18,
+    amount: 54000,
+    status: "Pagado",
+    date: "2025-04-28",
+    downloadUrl: "#"
+  },
+  {
+    id: 105,
+    client: "Servicios Globales",
+    location: "Centro Operativo",
+    period: "Mayo 2025",
+    employees: 25,
+    amount: 75000,
+    status: "Parcial",
+    date: "2025-05-03",
+    downloadUrl: "#"
+  }
+];
+---
+
+<AdminLayout title="Reportes de Nóminas">
+  <div class="container mx-auto px-4 py-6">
+    <div class="flex justify-between items-center mb-6">
+      <h1 class="text-2xl font-bold text-gray-800 dark:text-white">Reportes de Nóminas</h1>
+      <div class="flex space-x-2">
+        <Button variant="outline">
+          Exportar Datos
+          <span class="ml-2">📊</span>
+        </Button>
+        <Button variant="primary">
+          Generar Reporte
+          <span class="ml-2">📑</span>
+        </Button>
+      </div>
+    </div>
+
+    <!-- Filtros -->
+    <Card class="mb-6">
+      <div class="p-4">
+        <h2 class="text-lg font-semibold mb-4">Filtros de Búsqueda</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Cliente</label>
+            <select class="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
+              <option value="">Todos los clientes</option>
+              {mockClients.map(client => (
+                <option value={client.id}>{client.name}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Locación</label>
+            <select class="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
+              <option value="">Todas las locaciones</option>
+              <option value="1">Sede Central</option>
+              <option value="2">Sucursal Norte</option>
+              <option value="3">Oficina Principal</option>
+              <option value="4">Planta Este</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Período</label>
+            <select class="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
+              <option value="">Todos los períodos</option>
+              <option value="mayo2025">Mayo 2025</option>
+              <option value="abril2025">Abril 2025</option>
+              <option value="marzo2025">Marzo 2025</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Estado</label>
+            <select class="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
+              <option value="">Todos los estados</option>
+              <option value="pagado">Pagado</option>
+              <option value="pendiente">Pendiente</option>
+              <option value="parcial">Parcial</option>
+            </select>
+          </div>
+        </div>
+        <div class="mt-4 flex justify-end">
+          <Button variant="secondary" class="mr-2">Limpiar</Button>
+          <Button variant="primary">Aplicar Filtros</Button>
+        </div>
+      </div>
+    </Card>
+
+    <!-- Widgets de Clientes -->
+    <h2 class="text-xl font-semibold mb-4 text-gray-800 dark:text-white">Resumen por Clientes</h2>
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+      {mockClients.map(client => (
+        <Card class="client-widget overflow-hidden">
+          <div class="p-4 cursor-pointer client-header" data-client-id={client.id}>
+            <div class="flex justify-between items-center">
+              <h3 class="font-bold">{client.name}</h3>
+              <span class="text-xl">👥</span>
+            </div>
+            <div class="mt-2 flex justify-between items-center">
+              <span class={`px-2 py-1 rounded text-xs font-medium ${
+                client.status === 'Pagado' 
+                  ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200' 
+                  : client.status === 'Pendiente' 
+                    ? 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200' 
+                    : 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200'
+              }`}>
+                {client.status}
+              </span>
+              <span class="text-sm text-gray-600 dark:text-gray-400">
+                {client.locations} locaciones
+              </span>
+            </div>
+          </div>
+          <div class="hidden client-details p-4 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900">
+            <div class="grid grid-cols-2 gap-2 text-sm">
+              <div>
+                <span class="text-gray-600 dark:text-gray-400">Empleados:</span>
+                <span class="font-medium ml-1">{client.employees}</span>
+              </div>
+              <div>
+                <span class="text-gray-600 dark:text-gray-400">Última nómina:</span>
+                <span class="font-medium ml-1">{client.lastPayroll}</span>
+              </div>
+              <div>
+                <span class="text-gray-600 dark:text-gray-400">Pagos pendientes:</span>
+                <span class="font-medium ml-1">{client.pendingPayments}</span>
+              </div>
+            </div>
+            <div class="mt-3">
+              <Button variant="outline" size="sm" class="w-full">
+                Ver detalle completo
+              </Button>
+            </div>
+          </div>
+        </Card>
+      ))}
+    </div>
+
+    <!-- Historial de Nóminas -->
+    <h2 class="text-xl font-semibold mb-4 text-gray-800 dark:text-white">Historial de Nóminas</h2>
+    <Card>
+      <div class="overflow-x-auto">
+        <Table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Cliente</th>
+              <th>Locación</th>
+              <th>Período</th>
+              <th>Empleados</th>
+              <th>Monto</th>
+              <th>Estado</th>
+              <th>Fecha de Pago</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            {mockPayrolls.map(payroll => (
+              <tr>
+                <td>#{payroll.id}</td>
+                <td>{payroll.client}</td>
+                <td>{payroll.location}</td>
+                <td>{payroll.period}</td>
+                <td>{payroll.employees}</td>
+                <td>${payroll.amount.toLocaleString()}</td>
+                <td>
+                  <span class={`px-2 py-1 rounded text-xs font-medium ${
+                    payroll.status === 'Pagado' 
+                      ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200' 
+                      : payroll.status === 'Pendiente' 
+                        ? 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200' 
+                        : 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200'
+                  }`}>
+                    {payroll.status}
+                  </span>
+                </td>
+                <td>{payroll.date}</td>
+                <td>
+                  <div class="flex space-x-2">
+                    <a href={payroll.downloadUrl} class="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300" title="Descargar">
+                      📥
+                    </a>
+                    <button class="text-gray-600 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-300" title="Ver detalles">
+                      👁️
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+      </div>
+      <div class="p-4 flex justify-between items-center">
+        <div class="text-sm text-gray-700 dark:text-gray-300">
+          Mostrando 1-5 de 42 registros
+        </div>
+        <div class="flex space-x-1">
+          <button class="px-3 py-1 border border-gray-300 rounded-md dark:border-gray-600">Anterior</button>
+          <button class="px-3 py-1 bg-blue-600 text-white rounded-md">1</button>
+          <button class="px-3 py-1 border border-gray-300 rounded-md dark:border-gray-600">2</button>
+          <button class="px-3 py-1 border border-gray-300 rounded-md dark:border-gray-600">3</button>
+          <button class="px-3 py-1 border border-gray-300 rounded-md dark:border-gray-600">Siguiente</button>
+        </div>
+      </div>
+    </Card>
+  </div>
+</AdminLayout>
+
+<script>
+  // Importar el script específico para reportes
+  import "../../scripts/components/reports.js";
+</script>

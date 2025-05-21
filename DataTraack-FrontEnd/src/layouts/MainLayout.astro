@@ -1,0 +1,175 @@
+---
+// src/layouts/MainLayout.astro - Layout para páginas públicas como login
+const { title = 'DataTraack - Sistema de Gestión de Nómina' } = Astro.props;
+---
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Sistema de gestión de nómina y contabilidad">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <title>{title}</title>
+  
+  <!-- Script para implementar el modo oscuro con Tailwind CSS -->
+  <script is:inline>
+    // Verificar la preferencia de tema guardada o usar la preferencia del sistema
+    function getThemePreference() {
+      if (typeof localStorage !== 'undefined' && localStorage.getItem('theme')) {
+        return localStorage.getItem('theme');
+      }
+      return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+    
+    // Aplicar el tema
+    const theme = getThemePreference();
+    if (theme === 'dark') {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+  </script>
+  
+  <!-- Agregar estilos globales para modo oscuro -->
+  <style is:global>
+    /* Estilos globales para modo oscuro */
+    
+    /* Encabezados */
+    .dark h1, .dark h2, .dark h3, .dark h4, .dark h5, .dark h6 {
+      color: #f9fafb !important; /* text-gray-50 */
+    }
+    
+    /* Texto general */
+    .dark p, .dark span, .dark label, .dark li, .dark a:not([class]), .dark option, .dark div:not([class]) {
+      color: #e5e7eb !important; /* text-gray-200 */
+    }
+    
+    /* Campos de formulario */
+    .dark input, .dark select, .dark textarea {
+      background-color: #1f2937 !important; /* bg-gray-800 */
+      color: #f3f4f6 !important; /* text-gray-100 */
+      border-color: #374151 !important; /* border-gray-700 */
+    }
+    
+    /* Fondos de tarjetas y contenedores */
+    .dark .bg-white, .dark .bg-gray-50, .dark .bg-gray-100 {
+      background-color: #1f2937 !important; /* bg-gray-800 */
+    }
+    
+    /* Texto secundario y de ayuda */
+    .dark .text-gray-500, .dark .text-gray-600, .dark .text-gray-700 {
+      color: #9ca3af !important; /* text-gray-400 */
+    }
+    
+    /* Bordes */
+    .dark .border, .dark .border-gray-200, .dark .border-gray-300 {
+      border-color: #374151 !important; /* border-gray-700 */
+    }
+    
+    /* Sobras */
+    .dark .shadow, .dark .shadow-sm, .dark .shadow-md, .dark .shadow-lg {
+      --tw-shadow-color: rgba(0, 0, 0, 0.4) !important;
+    }
+    
+    /* Botones primarios */
+    .dark .bg-blue-600 {
+      background-color: #3b82f6 !important; /* bg-blue-500 */
+    }
+    
+    .dark .hover\:bg-blue-700:hover {
+      background-color: #2563eb !important; /* bg-blue-600 */
+    }
+    
+    /* Botones secundarios */
+    .dark .bg-gray-200, .dark .bg-gray-300 {
+      background-color: #374151 !important; /* bg-gray-700 */
+      color: #e5e7eb !important; /* text-gray-200 */
+    }
+    
+    /* Tablas */
+    .dark table th {
+      background-color: #1f2937 !important; /* bg-gray-800 */
+      color: #f3f4f6 !important; /* text-gray-100 */
+    }
+    
+    .dark table td {
+      background-color: #111827 !important; /* bg-gray-900 */
+      color: #e5e7eb !important; /* text-gray-200 */
+      border-color: #374151 !important; /* border-gray-700 */
+    }
+    
+    /* Estados especiales (error, éxito, warning) */
+    .dark .text-red-500, .dark .text-red-600 {
+      color: #f87171 !important; /* text-red-400 */
+    }
+    
+    .dark .text-green-500, .dark .text-green-600 {
+      color: #4ade80 !important; /* text-green-400 */
+    }
+    
+    .dark .text-yellow-500, .dark .text-yellow-600 {
+      color: #facc15 !important; /* text-yellow-400 */
+    }
+    
+    /* Focus rings para inputs */
+    .dark .focus\:ring-blue-500:focus {
+      --tw-ring-color: #3b82f6 !important; /* ring-blue-500 */
+    }
+    
+    .dark .focus\:border-blue-500:focus {
+      border-color: #3b82f6 !important; /* border-blue-500 */
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 transition-colors duration-300">
+  <div class="flex flex-col min-h-screen">
+    <!-- Header para páginas públicas -->
+    <header class="bg-white dark:bg-gray-800 shadow-sm border-b border-gray-200 dark:border-gray-700">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex justify-between h-16">
+          <div class="flex">
+            <div class="flex-shrink-0 flex items-center">
+              <a href="/" class="text-2xl font-bold text-blue-600 dark:text-blue-400">DataTraack</a>
+            </div>
+          </div>
+          
+          <!-- Botón de toggle del tema -->
+          <div class="flex items-center">
+            <button id="theme-toggle" type="button" class="text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg text-sm p-2.5" aria-label="Cambiar tema">
+              <!-- Icono de sol (visible en modo oscuro) -->
+              <svg id="theme-toggle-light-icon" class="hidden w-5 h-5" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+                <path d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.706.707a1 1 0 11-1.414-1.414l.707-.707a1 1 0 011.414 0zM17 11a1 1 0 100-2h-1a1 1 0 100 2h1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 6.464A1 1 0 106.465 5.05l-.708-.707a1 1 0 00-1.414 1.414l.707.707zm1.414 8.486l-.707.707a1 1 0 01-1.414-1.414l.707-.707a1 1 0 011.414 1.414zM4 11a1 1 0 100-2H3a1 1 0 000 2h1z" fill-rule="evenodd" clip-rule="evenodd"></path>
+              </svg>
+              <!-- Icono de luna (visible en modo claro) -->
+              <svg id="theme-toggle-dark-icon" class="hidden w-5 h-5" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+                <path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+    
+    <!-- Contenido principal -->
+    <main class="flex-grow">
+      <!-- Envolvemos el slot en un div con clases dark adecuadas -->
+      <div class="dark:text-gray-100">
+        <slot />
+      </div>
+    </main>
+    
+    <!-- Footer -->
+    <footer class="bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700">
+      <div class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
+        <p class="text-center text-sm text-gray-500 dark:text-gray-400">
+          &copy; {new Date().getFullYear()} DataTraack. Todos los derechos reservados.
+        </p>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Importar el script externo -->
+  <script src="/src/scripts/theme-toggle.js"></script>
+</body>
+</html>

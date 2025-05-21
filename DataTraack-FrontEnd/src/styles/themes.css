@@ -1,0 +1,52 @@
+/* Base theme variables */
+:root {
+    /* Light theme (default) */
+    --color-bg-primary: #ffffff;
+    --color-bg-secondary: #f3f4f6;
+    --color-bg-accent: #e5e7eb;
+    
+    --color-text-primary: #111827;
+    --color-text-secondary: #4b5563;
+    --color-text-accent: #6b7280;
+    
+    --color-border: #e5e7eb;
+    --color-shadow: rgba(0, 0, 0, 0.1);
+  
+    /* UI Elements */
+    --color-btn-primary-bg: #3b82f6;
+    --color-btn-primary-text: #ffffff;
+    --color-btn-secondary-bg: #f3f4f6;
+    --color-btn-secondary-text: #374151;
+    
+    /* Cards and containers */
+    --card-bg: #ffffff;
+    --card-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+  
+    /* Transitions */
+    --theme-transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+  }
+  
+  /* Dark theme */
+  [data-theme="dark"] {
+    /* Dark theme colors */
+    --color-bg-primary: #111827;
+    --color-bg-secondary: #1f2937;
+    --color-bg-accent: #374151;
+    
+    --color-text-primary: #f9fafb;
+    --color-text-secondary: #e5e7eb;
+    --color-text-accent: #d1d5db;
+    
+    --color-border: #374151;
+    --color-shadow: rgba(0, 0, 0, 0.5);
+  
+    /* UI Elements */
+    --color-btn-primary-bg: #2563eb;
+    --color-btn-primary-text: #f9fafb;
+    --color-btn-secondary-bg: #374151;
+    --color-btn-secondary-text: #e5e7eb;
+    
+    /* Cards and containers */
+    --card-bg: #1f2937;
+    --card-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+  }
