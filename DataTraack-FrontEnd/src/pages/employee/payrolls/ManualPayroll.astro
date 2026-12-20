@@ -2,23 +2,8 @@
 import MainLayout from '../../../layouts/MainLayout.astro';
 import PayrollFormWrapper from '../../../components/employee/payrolls/PayrollFormWrapper.astro';
 
-// Título de la página
-const pageTitle = "Crear Nómina Manual - DataTraack";
-
-// Configuraciones para las zonas de carga de archivos
-const ticketUploadConfig = {
-  title: "Subir Ticket",
-  description: "Sube una foto del ticket de trabajo",
-  allowedTypes: [".jpg", ".jpeg", ".png", ".pdf"],
-  maxFiles: 1
-};
-
-const workProofUploadConfig = {
-  title: "Constancias de Trabajo",
-  description: "Sube hasta 5 fotos o documentos que demuestren el trabajo realizado",
-  allowedTypes: [".jpg", ".jpeg", ".png", ".pdf", ".doc", ".docx"],
-  maxFiles: 5
-};
+// Título de la página actualizado
+const pageTitle = "Crear Nómina Múltiple - DataTraack";
 ---
 
 <MainLayout title={pageTitle}>
@@ -27,35 +12,36 @@ const workProofUploadConfig = {
     <div class="mb-6">
       <a href="/employee" class="text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 flex items-center">
         <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-1" viewBox="0 0 20 20" fill="currentColor">
-          <path fill-rule="evenodd" d="M9.707 16.707a1 1 0 01-1.414 0l-6-6a1 1 0 010-1.414l6-6a1 1 0 011.414 1.414L5.414 9H17a1 1 0 110 2H5.414l4.293 4.293a1 1 0 010 1.414z" clip-rule="evenodd" />
+          <path fill-rule="evenodd" d="M9.707 16.707a1 1 0 01-1.414 0l-6-6a1 1 0 010-1.414l6-6a1 1 0 011.414 1.414L5.414 9H17a1 1 0 110 2H5.414l4.293 4.293a1 1 0 010 1.414z" clip-rule="evenodd"></path>
         </svg>
         Volver al Portal
       </a>
     </div>
     
     <!-- Encabezado de la página -->
-    <h1 class="text-2xl font-semibold text-gray-900 dark:text-white mb-6">Crear Nómina Manual</h1>
+    <h1 class="text-2xl font-semibold text-gray-900 dark:text-white mb-6">Crear Nómina Múltiple</h1>
     
     <!-- Tarjeta principal con el formulario -->
     <div class="bg-white dark:bg-gray-800 shadow rounded-lg overflow-hidden mb-6">
-      <!-- Sección de información -->
+      <!-- Sección de información actualizada -->
       <div class="p-6 border-b border-gray-200 dark:border-gray-700">
         <div class="flex items-start">
           <div class="flex-shrink-0">
             <svg class="h-6 w-6 text-blue-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path>
             </svg>
           </div>
           <div class="ml-3">
-            <h3 class="text-lg font-medium text-gray-900 dark:text-white">Instrucciones</h3>
+            <h3 class="text-lg font-medium text-gray-900 dark:text-white">Instrucciones para Nómina Múltiple</h3>
             <div class="mt-2 text-sm text-gray-600 dark:text-gray-400">
-              <p>Completa el siguiente formulario para registrar manualmente una nómina. Todos los campos marcados con <span class="text-red-500">*</span> son obligatorios.</p>
+              <p>Crea una nómina para múltiples empleados de manera eficiente. Todos los campos marcados con <span class="text-red-500">*</span> son obligatorios.</p>
               <ul class="list-disc list-inside mt-2 space-y-1">
-                <li>Selecciona la franquicia y ubicación donde trabajaste</li>
-                <li>Indica el periodo de pago y las horas trabajadas</li>
-                <li>Sube una foto del ticket de trabajo (obligatorio)</li>
-                <li>Sube constancias de trabajo realizadas (hasta 5 fotos/documentos)</li>
-                <li>Añade notas adicionales si es necesario</li>
+                <li>Selecciona el cliente, franquicia y ubicación donde trabajaron</li>
+                <li>Define el período de pago (fechas flexibles)</li>
+                <li>Busca empleados por nombre para autocompletar sus datos bancarios</li>
+                <li>Agrega tantos empleados como necesites antes de enviar</li>
+                <li>El sistema controla automáticamente el presupuesto disponible por ubicación</li>
+                <li>Revisa la lista de empleados agregados antes de enviar la nómina completa</li>
               </ul>
             </div>
           </div>
@@ -69,10 +55,7 @@ const workProofUploadConfig = {
       </div>
     </div>
     
-    <!-- NOTA: Las secciones de carga de archivos duplicadas han sido eliminadas -->
-    <!-- Los campos de carga de archivos ya están incluidos en el componente PayrollForm -->
-    
-    <!-- Botones de acción -->
+    <!-- Botones de acción (mantenidos como estaban originalmente) -->
     <div class="flex justify-end space-x-3">
       <a href="/employee" class="px-4 py-2 border border-gray-300 dark:border-gray-600 shadow-sm text-sm font-medium rounded-md text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600">
         Cancelar
@@ -86,30 +69,110 @@ const workProofUploadConfig = {
       </button>
     </div>
     
-    <!-- Información adicional -->
+    <!-- Información adicional actualizada -->
     <div class="mt-6 bg-gray-50 dark:bg-gray-700 shadow rounded-lg p-6">
       <h2 class="text-lg font-medium text-gray-900 dark:text-white mb-4">Información Importante</h2>
       <div class="grid md:grid-cols-2 gap-6">
         <div>
-          <h3 class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Proceso de Aprobación</h3>
+          <h3 class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Proceso de Validación</h3>
           <p class="text-sm text-gray-600 dark:text-gray-400">
-            Todas las nóminas pasan por un proceso de validación. El estado de tu solicitud se actualizará en 
-            tu panel de control dentro de las próximas 24-48 horas hábiles.
+            Todas las nóminas múltiples pasan por un proceso de validación automática que verifica presupuestos 
+            y datos de empleados. El estado se actualizará en tu panel dentro de las próximas 24-48 horas hábiles.
           </p>
         </div>
         <div>
-          <h3 class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Documentación Requerida</h3>
+          <h3 class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Control de Presupuesto</h3>
           <p class="text-sm text-gray-600 dark:text-gray-400">
-            Es obligatorio subir el ticket de trabajo. Las constancias de trabajo son opcionales pero 
-            ayudan a agilizar el proceso de aprobación de tu nómina.
+            El sistema automáticamente controla que el total de pagos no exceda el presupuesto asignado 
+            para cada ubicación y período. Puedes agregar empleados hasta agotar el presupuesto disponible.
           </p>
+        </div>
+      </div>
+      
+      <!-- Nueva sección de ayuda -->
+      <div class="mt-6 pt-6 border-t border-gray-200 dark:border-gray-600">
+        <h3 class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Flujo de Trabajo</h3>
+        <div class="grid md:grid-cols-4 gap-4 text-xs text-gray-600 dark:text-gray-400">
+          <div class="flex items-center">
+            <div class="flex-shrink-0 w-6 h-6 bg-blue-100 dark:bg-blue-900 rounded-full flex items-center justify-center text-blue-600 dark:text-blue-300 font-medium text-xs mr-2">1</div>
+            <span>Seleccionar ubicación</span>
+          </div>
+          <div class="flex items-center">
+            <div class="flex-shrink-0 w-6 h-6 bg-blue-100 dark:bg-blue-900 rounded-full flex items-center justify-center text-blue-600 dark:text-blue-300 font-medium text-xs mr-2">2</div>
+            <span>Definir período</span>
+          </div>
+          <div class="flex items-center">
+            <div class="flex-shrink-0 w-6 h-6 bg-blue-100 dark:bg-blue-900 rounded-full flex items-center justify-center text-blue-600 dark:text-blue-300 font-medium text-xs mr-2">3</div>
+            <span>Agregar empleados</span>
+          </div>
+          <div class="flex items-center">
+            <div class="flex-shrink-0 w-6 h-6 bg-blue-100 dark:bg-blue-900 rounded-full flex items-center justify-center text-blue-600 dark:text-blue-300 font-medium text-xs mr-2">4</div>
+            <span>Enviar nómina</span>
+          </div>
         </div>
       </div>
     </div>
   </div>
 </MainLayout>
 
-<!-- Importar el script para manejo de subida de archivos -->
-<script>
-  import "../../../scripts/payrollFileUpload.js";
+<!-- Script optimizado para Astro -->
+<script is:inline>
+  window.addEventListener('load', function() {
+    const submitBtn = document.getElementById('submit-payroll-btn');
+    
+    // Estado global sin usar detail
+    window.formReady = false;
+    window.employeesAdded = false;
+    
+    function checkButtonState() {
+      if (submitBtn) {
+        const canSubmit = window.formReady && window.employeesAdded;
+        submitBtn.disabled = !canSubmit;
+        
+        if (canSubmit) {
+          submitBtn.classList.remove('opacity-50');
+        } else {
+          submitBtn.classList.add('opacity-50');
+        }
+      }
+    }
+    
+    // Eventos simples sin detail
+    window.addEventListener('form-validated', function() {
+      window.formReady = true;
+      checkButtonState();
+    });
+    
+    window.addEventListener('form-invalidated', function() {
+      window.formReady = false;
+      checkButtonState();
+    });
+    
+    window.addEventListener('employees-updated', function() {
+      window.employeesAdded = true;
+      checkButtonState();
+    });
+    
+    window.addEventListener('employees-cleared', function() {
+      window.employeesAdded = false;
+      checkButtonState();
+    });
+    
+    // Click handler
+    if (submitBtn) {
+      submitBtn.addEventListener('click', function(e) {
+        e.preventDefault();
+        
+        if (!window.employeesAdded) {
+          alert('Debes agregar al menos un empleado antes de enviar la nómina.');
+          return;
+        }
+        
+        // Evento simple
+        window.dispatchEvent(new Event('submit-payroll'));
+      });
+    }
+    
+    checkButtonState();
+  });
 </script>

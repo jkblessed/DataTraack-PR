@@ -1,14 +1,14 @@
 import React, { useState, useRef, useEffect } from 'react';
 import PropTypes from 'prop-types';
-import { parametersService, payrollsService } from '../../../services/api';
-import { formatCurrency } from '../../../scripts/components/payrollUtils';
+import { parametersService, payrollsService, employeesService } from '../../../services/api';
+import { formatCurrency, calculateRemainingBudget, generatePayrollPeriodId } from '../../../scripts/components/payrollUtils';
 
 /**
- * Componente de formulario para crear/editar nóminas
- * Versión actualizada con conexión a la API y filtrado por empresa
+ * Componente de formulario para crear nóminas múltiples
+ * Permite agregar varios empleados antes de enviar la nómina completa
  */
 function PayrollForm() {
-  // Estados
+  // Estados principales
   const [formData, setFormData] = useState({
     clientId: '',
     franchiseId: '',
@@ -16,15 +16,33 @@ function PayrollForm() {
     payPeriod: '',
     startDate: '',
     endDate: '',
-    additionalNotes: '',
-    totalPayment: '' // Ahora es un campo editable por el usuario
+    employeeId: '',
+    employeeName: '',
+    employeeAccount: '',
+    employeeRoute: '',
+    additionalNotes: ''
   });
   
-  // Estados para opciones de selección
+  // Estados para opciones de selección (desde parámetros)
   const [clients, setClients] = useState([]);
   const [franchises, setFranchises] = useState([]);
   const [locations, setLocations] = useState([]);
   const [parameters, setParameters] = useState(null);
+  
+  // Estados para empleados (desde BD)
+  const [availableEmployees, setAvailableEmployees] = useState([]);
+  const [employeeSuggestions, setEmployeeSuggestions] = useState([]);
+  const [loadingEmployees, setLoadingEmployees] = useState(false);
+  
+  // Estados para control de presupuesto
+  const [budgetInfo, setBudgetInfo] = useState({
+    total: 0,
+    used: 0,
+    available: 0
+  });
+  
+  // Lista de empleados agregados para esta nómina
+  const [payrollEntries, setPayrollEntries] = useState([]);
   
   // Estados para manejo de UI
   const [loading, setLoading] = useState(false);
@@ -42,49 +60,239 @@ function PayrollForm() {
   // Detectar entorno al montar el componente
   useEffect(() => {
     const checkIsDev = () => {
-      return typeof window !== 'undefined' && window.location.hostname === 'localhost';
+      return typeof window !== 'undefined' && (
+        window.location.hostname === 'localhost' || 
+        window.location.hostname === '127.0.0.1' ||
+        window.location.hostname.includes('local')
+      );
     };
-    setIsDev(checkIsDev());
-    
-    // Cargar clientes cuando se monta el componente
-    loadClients();
+    const devMode = checkIsDev();
+    setIsDev(devMode);
+    console.log('🔧 Modo de desarrollo:', devMode);
   }, []);
+
+  // Cargar todos los datos al inicio
+  useEffect(() => {
+    console.log('🚀 Iniciando carga de todos los datos...');
+    loadClients();
+    loadAllFranchises();
+    loadAllLocations();
+    loadAvailableEmployees();
+  }, [isDev]);
+
+  // Cargar empleados disponibles desde la BD
+  const loadAvailableEmployees = async () => {
+    console.log('🔄 Cargando empleados...');
+    setLoadingEmployees(true);
+    try {
+      if (isDev) {
+        // Datos simulados de empleados para desarrollo
+        const mockEmployees = [
+          { id: '1', name: 'Ana María Rodríguez', account: '123456789', route: '021000021' },
+          { id: '2', name: 'Carlos José Martínez', account: '234567890', route: '021000021' },
+          { id: '3', name: 'Diana Isabel Santos', account: '345678901', route: '021000021' },
+          { id: '4', name: 'Eduardo Manuel García', account: '456789012', route: '021000021' },
+          { id: '5', name: 'Gabriela Nicole Pérez', account: '567890123', route: '021000021' }
+        ];
+        
+        // Simular delay de carga
+        setTimeout(() => {
+          console.log('✅ Empleados cargados:', mockEmployees);
+          setAvailableEmployees(mockEmployees);
+          setLoadingEmployees(false);
+        }, 300);
+      } else {
+        // En producción, cargar desde API
+        try {
+          const data = await employeesService.getAllEmployees();
+          setAvailableEmployees(data);
+          setLoadingEmployees(false);
+        } catch (error) {
+          console.warn('API no disponible, usando datos simulados');
+          // Fallback a datos simulados si falla la API
+          const mockEmployees = [
+            { id: '1', name: 'Ana María Rodríguez', account: '123456789', route: '021000021' },
+            { id: '2', name: 'Carlos José Martínez', account: '234567890', route: '021000021' },
+            { id: '3', name: 'Diana Isabel Santos', account: '345678901', route: '021000021' },
+            { id: '4', name: 'Eduardo Manuel García', account: '456789012', route: '021000021' },
+            { id: '5', name: 'Gabriela Nicole Pérez', account: '567890123', route: '021000021' }
+          ];
+          setAvailableEmployees(mockEmployees);
+          setLoadingEmployees(false);
+        }
+      }
+    } catch (error) {
+      console.error('❌ Error al cargar empleados:', error);
+      setLoadingEmployees(false);
+    }
+  };
+
+  // Buscar empleados por nombre (autocompletado)
+  const searchEmployees = (searchTerm) => {
+    if (!searchTerm || searchTerm.length < 1) {
+      setEmployeeSuggestions([]);
+      return;
+    }
+    
+    const filtered = availableEmployees.filter(employee =>
+      employee.name.toLowerCase().includes(searchTerm.toLowerCase())
+    );
+    setEmployeeSuggestions(filtered.slice(0, 5)); // Limitar a 5 sugerencias
+  };
+
+  // Manejar selección de empleado
+  const handleEmployeeSelect = (employee) => {
+    setFormData(prev => ({
+      ...prev,
+      employeeId: employee.id,
+      employeeName: employee.name,
+      employeeAccount: employee.account,
+      employeeRoute: employee.route
+    }));
+    setEmployeeSuggestions([]);
+  };
 
   // Cargar clientes desde la API o usar datos simulados
   const loadClients = async () => {
+    console.log('🔄 Cargando clientes...');
     setLoadingClients(true);
+    setError(null);
     
     try {
       if (isDev) {
         // Datos simulados en desarrollo
+        const mockClients = [
+          { id: '1', name: 'McDonald\'s Puerto Rico' },
+          { id: '2', name: 'Burger King PR' },
+          { id: '3', name: 'KFC Puerto Rico' }
+        ];
+        
+        // Simular delay de red
         setTimeout(() => {
-          const mockClients = [
-            { id: '1', name: 'Cliente ABC' },
-            { id: '2', name: 'Cliente XYZ' },
-            { id: '3', name: 'Cliente 123' }
-          ];
+          console.log('✅ Clientes cargados:', mockClients);
           setClients(mockClients);
           setLoadingClients(false);
         }, 500);
       } else {
-        // Cargar desde API en producción - los clientes se filtran por empresa automáticamente gracias al interceptor
-        const data = await parametersService.getClientsList();
-        setClients(data);
-        setLoadingClients(false);
+        // Cargar desde API en producción
+        try {
+          const data = await parametersService.getClientsList();
+          setClients(data);
+          setLoadingClients(false);
+        } catch (apiError) {
+          console.warn('API no disponible, usando datos simulados');
+          // Fallback a datos simulados si falla la API
+          const mockClients = [
+            { id: '1', name: 'McDonald\'s Puerto Rico' },
+            { id: '2', name: 'Burger King PR' },
+            { id: '3', name: 'KFC Puerto Rico' }
+          ];
+          setClients(mockClients);
+          setLoadingClients(false);
+        }
       }
     } catch (error) {
-      console.error('Error al cargar clientes:', error);
+      console.error('❌ Error al cargar clientes:', error);
       setError('Error al cargar la lista de clientes. Por favor, recarga la página.');
       setLoadingClients(false);
     }
   };
 
-  // Cargar franquicias cuando cambia el cliente seleccionado
+  // Cargar TODAS las franquicias disponibles
+  const loadAllFranchises = async () => {
+    console.log('🔄 Cargando TODAS las franquicias...');
+    setLoadingFranchises(true);
+    
+    try {
+      if (isDev) {
+        // En desarrollo, cargar todas las franquicias
+        const allMockFranchises = [
+          { id: '101', name: 'McDonald\'s Bayamón', code: 'MCD-BAY', clientId: '1' },
+          { id: '102', name: 'McDonald\'s San Juan', code: 'MCD-SJ', clientId: '1' },
+          { id: '103', name: 'McDonald\'s Caguas', code: 'MCD-CAG', clientId: '1' },
+          { id: '201', name: 'Burger King Plaza Las Américas', code: 'BK-PLA', clientId: '2' },
+          { id: '202', name: 'Burger King Condado', code: 'BK-CON', clientId: '2' },
+          { id: '203', name: 'Burger King Carolina', code: 'BK-CAR', clientId: '2' },
+          { id: '301', name: 'KFC Hato Rey', code: 'KFC-HR', clientId: '3' },
+          { id: '302', name: 'KFC Mayagüez', code: 'KFC-MAY', clientId: '3' },
+          { id: '303', name: 'KFC Ponce', code: 'KFC-PON', clientId: '3' }
+        ];
+        
+        setTimeout(() => {
+          console.log('✅ Todas las franquicias cargadas:', allMockFranchises);
+          setFranchises(allMockFranchises);
+          setLoadingFranchises(false);
+        }, 300);
+      } else {
+        // En producción, también cargar todas las franquicias
+        const data = await parametersService.getAllFranchises();
+        setFranchises(data);
+        setLoadingFranchises(false);
+      }
+    } catch (error) {
+      console.error('❌ Error al cargar franquicias:', error);
+      setLoadingFranchises(false);
+    }
+  };
+
+  // Cargar TODAS las ubicaciones disponibles
+  const loadAllLocations = async () => {
+    console.log('🔄 Cargando TODAS las ubicaciones...');
+    setLoadingLocations(true);
+    
+    try {
+      if (isDev) {
+        // En desarrollo, cargar todas las ubicaciones
+        const allMockLocations = [
+          { id: '1001', name: 'McDonald\'s Bayamón Centro', number: '001', franchiseId: '101' },
+          { id: '1002', name: 'McDonald\'s Bayamón Plaza', number: '002', franchiseId: '101' },
+          { id: '1003', name: 'McDonald\'s Bayamón Drive Thru', number: '003', franchiseId: '101' },
+          { id: '1004', name: 'McDonald\'s San Juan Centro', number: '001', franchiseId: '102' },
+          { id: '1005', name: 'McDonald\'s San Juan Mall', number: '002', franchiseId: '102' },
+          { id: '1006', name: 'McDonald\'s San Juan Express', number: '003', franchiseId: '102' },
+          { id: '1007', name: 'McDonald\'s Caguas Centro', number: '001', franchiseId: '103' },
+          { id: '1008', name: 'McDonald\'s Caguas Plaza', number: '002', franchiseId: '103' },
+          { id: '1009', name: 'McDonald\'s Caguas Sur', number: '003', franchiseId: '103' },
+          { id: '2001', name: 'BK Plaza Las Américas Food Court', number: '001', franchiseId: '201' },
+          { id: '2002', name: 'BK Plaza Las Américas Entrada', number: '002', franchiseId: '201' },
+          { id: '2003', name: 'BK Plaza Las Américas Express', number: '003', franchiseId: '201' },
+          { id: '2004', name: 'BK Condado Principal', number: '001', franchiseId: '202' },
+          { id: '2005', name: 'BK Condado Beach', number: '002', franchiseId: '202' },
+          { id: '2006', name: 'BK Condado Centro', number: '003', franchiseId: '202' },
+          { id: '2007', name: 'BK Carolina Town Center', number: '001', franchiseId: '203' },
+          { id: '2008', name: 'BK Carolina Plaza', number: '002', franchiseId: '203' },
+          { id: '2009', name: 'BK Carolina Express', number: '003', franchiseId: '203' },
+          { id: '3001', name: 'KFC Hato Rey Centro', number: '001', franchiseId: '301' },
+          { id: '3002', name: 'KFC Hato Rey Norte', number: '002', franchiseId: '301' },
+          { id: '3003', name: 'KFC Hato Rey Express', number: '003', franchiseId: '301' },
+          { id: '3004', name: 'KFC Mayagüez Centro', number: '001', franchiseId: '302' },
+          { id: '3005', name: 'KFC Mayagüez Mall', number: '002', franchiseId: '302' },
+          { id: '3006', name: 'KFC Mayagüez Costanera', number: '003', franchiseId: '302' },
+          { id: '3007', name: 'KFC Ponce Centro', number: '001', franchiseId: '303' },
+          { id: '3008', name: 'KFC Ponce Plaza', number: '002', franchiseId: '303' },
+          { id: '3009', name: 'KFC Ponce Sur', number: '003', franchiseId: '303' }
+        ];
+        
+        setTimeout(() => {
+          console.log('✅ Todas las ubicaciones cargadas:', allMockLocations);
+          setLocations(allMockLocations);
+          setLoadingLocations(false);
+        }, 300);
+      } else {
+        // En producción, también cargar todas las ubicaciones
+        const data = await parametersService.getAllLocations();
+        setLocations(data);
+        setLoadingLocations(false);
+      }
+    } catch (error) {
+      console.error('❌ Error al cargar ubicaciones:', error);
+      setLoadingLocations(false);
+    }
+  };
+
+  // Cargar franquicias cuando cambia el cliente seleccionado (solo para filtrar)
   useEffect(() => {
-    if (formData.clientId) {
-      loadFranchises(formData.clientId);
-    } else {
-      setFranchises([]);
+    if (!formData.clientId) {
       setFormData(prev => ({
         ...prev,
         franchiseId: '',
@@ -93,54 +301,9 @@ function PayrollForm() {
     }
   }, [formData.clientId]);
 
-  // Función para cargar franquicias según el cliente seleccionado
-  const loadFranchises = async (clientId) => {
-    if (!clientId) return;
-    
-    setLoadingFranchises(true);
-    setFranchises([]);
-    
-    try {
-      if (isDev) {
-        // Datos simulados en desarrollo
-        setTimeout(() => {
-          const mockFranchises = {
-            '1': [
-              { id: '101', name: 'Franquicia ABC-1', code: 'ABC1' },
-              { id: '102', name: 'Franquicia ABC-2', code: 'ABC2' }
-            ],
-            '2': [
-              { id: '201', name: 'Franquicia XYZ-1', code: 'XYZ1' },
-              { id: '202', name: 'Franquicia XYZ-2', code: 'XYZ2' }
-            ],
-            '3': [
-              { id: '301', name: 'Franquicia 123-1', code: '1231' },
-              { id: '302', name: 'Franquicia 123-2', code: '1232' }
-            ]
-          };
-          
-          setFranchises(mockFranchises[clientId] || []);
-          setLoadingFranchises(false);
-        }, 500);
-      } else {
-        // Cargar desde API en producción
-        const data = await parametersService.getFranchisesByClient(clientId);
-        setFranchises(data);
-        setLoadingFranchises(false);
-      }
-    } catch (error) {
-      console.error('Error al cargar franquicias:', error);
-      setError('Error al cargar franquicias. Por favor, selecciona otro cliente.');
-      setLoadingFranchises(false);
-    }
-  };
-
-  // Cargar ubicaciones cuando cambia la franquicia seleccionada
+  // Cargar ubicaciones cuando cambia la franquicia seleccionada (solo para filtrar)
   useEffect(() => {
-    if (formData.franchiseId) {
-      loadLocations(formData.franchiseId);
-    } else {
-      setLocations([]);
+    if (!formData.franchiseId) {
       setFormData(prev => ({
         ...prev,
         locationId: ''
@@ -148,291 +311,419 @@ function PayrollForm() {
     }
   }, [formData.franchiseId]);
 
-  // Función para cargar ubicaciones según la franquicia seleccionada
-  const loadLocations = async (franchiseId) => {
-    if (!franchiseId) return;
-    
-    setLoadingLocations(true);
-    setLocations([]);
-    
-    try {
-      if (isDev) {
-        // Datos simulados en desarrollo
-        setTimeout(() => {
-          const mockLocations = {
-            '101': [
-              { id: '1001', name: 'Ubicación ABC-1-1', number: '001' },
-              { id: '1002', name: 'Ubicación ABC-1-2', number: '002' }
-            ],
-            '102': [
-              { id: '1003', name: 'Ubicación ABC-2-1', number: '003' },
-              { id: '1004', name: 'Ubicación ABC-2-2', number: '004' }
-            ],
-            '201': [
-              { id: '2001', name: 'Ubicación XYZ-1-1', number: '001' },
-              { id: '2002', name: 'Ubicación XYZ-1-2', number: '002' }
-            ]
-            // ... más ubicaciones simuladas
-          };
-          
-          setLocations(mockLocations[franchiseId] || []);
-          setLoadingLocations(false);
-        }, 500);
-      } else {
-        // Cargar desde API en producción
-        const data = await parametersService.getLocationsByFranchise(franchiseId);
-        setLocations(data);
-        setLoadingLocations(false);
-      }
-    } catch (error) {
-      console.error('Error al cargar ubicaciones:', error);
-      setError('Error al cargar ubicaciones. Por favor, selecciona otra franquicia.');
-      setLoadingLocations(false);
-    }
+  // Obtener franquicias filtradas según el cliente seleccionado
+  const getFilteredFranchises = () => {
+    if (!formData.clientId) return franchises;
+    return franchises.filter(f => f.clientId === formData.clientId);
+  };
+
+  // Obtener ubicaciones filtradas según la franquicia seleccionada
+  const getFilteredLocations = () => {
+    if (!formData.franchiseId) return locations;
+    return locations.filter(l => l.franchiseId === formData.franchiseId);
   };
 
   // Cargar parámetros para la ubicación seleccionada
   useEffect(() => {
     if (formData.locationId) {
       loadParameters(formData.locationId);
+      checkBudgetUsage(formData.locationId, formData.startDate, formData.endDate);
     } else {
       setParameters(null);
+      setBudgetInfo({ total: 0, used: 0, available: 0 });
     }
-  }, [formData.locationId]);
+  }, [formData.locationId, formData.startDate, formData.endDate]);
 
   // Función para cargar parámetros según la ubicación seleccionada
   const loadParameters = async (locationId) => {
     if (!locationId) return;
     
+    console.log('🔄 Cargando parámetros para ubicación:', locationId);
     setLoadingParameters(true);
+    setError(null);
     
     try {
       if (isDev) {
         // Datos simulados en desarrollo
+        const mockParameters = {
+          '1001': {
+            id: 'param-1001',
+            client: 'McDonald\'s Puerto Rico',
+            franchise_name: 'McDonald\'s Bayamón',
+            location_number: '001',
+            days_per_week: 5,
+            hours_per_day: 8,
+            hourly_rate: 15.50,
+            payment_frequency: 'quincenal',
+            payment_amount: 5000.00,
+            payment_days: 14
+          },
+          '1002': {
+            id: 'param-1002',
+            client: 'McDonald\'s Puerto Rico',
+            franchise_name: 'McDonald\'s Bayamón',
+            location_number: '002',
+            days_per_week: 6,
+            hours_per_day: 8,
+            hourly_rate: 16.00,
+            payment_frequency: 'semanal',
+            payment_amount: 3200.00,
+            payment_days: 7
+          },
+          '1003': {
+            id: 'param-1003',
+            client: 'McDonald\'s Puerto Rico',
+            franchise_name: 'McDonald\'s Bayamón',
+            location_number: '003',
+            days_per_week: 5,
+            hours_per_day: 7,
+            hourly_rate: 14.75,
+            payment_frequency: 'quincenal',
+            payment_amount: 4500.00,
+            payment_days: 14
+          },
+          '2001': {
+            id: 'param-2001',
+            client: 'Burger King PR',
+            franchise_name: 'Burger King Plaza Las Américas',
+            location_number: '001',
+            days_per_week: 5,
+            hours_per_day: 8,
+            hourly_rate: 18.75,
+            payment_frequency: 'quincenal',
+            payment_amount: 6000.00,
+            payment_days: 14
+          },
+          '3001': {
+            id: 'param-3001',
+            client: 'KFC Puerto Rico',
+            franchise_name: 'KFC Hato Rey',
+            location_number: '001',
+            days_per_week: 6,
+            hours_per_day: 7,
+            hourly_rate: 17.50,
+            payment_frequency: 'semanal',
+            payment_amount: 3500.00,
+            payment_days: 7
+          }
+        };
+        
+        const paramData = mockParameters[locationId] || null;
+        
+        // Simular delay de red
         setTimeout(() => {
+          console.log('✅ Parámetros cargados:', paramData);
+          setParameters(paramData);
+          setLoadingParameters(false);
+        }, 300);
+      } else {
+        // Cargar desde API en producción
+        try {
+          const data = await parametersService.getParametersByLocation(locationId);
+          setParameters(data);
+          setLoadingParameters(false);
+        } catch (apiError) {
+          console.warn('API no disponible, usando datos simulados');
+          // Fallback a datos simulados
           const mockParameters = {
             '1001': {
               id: 'param-1001',
-              client: 'Cliente ABC',
-              franchise_name: 'Franquicia ABC-1',
+              client: 'McDonald\'s Puerto Rico',
+              franchise_name: 'McDonald\'s Bayamón',
               location_number: '001',
               days_per_week: 5,
               hours_per_day: 8,
               hourly_rate: 15.50,
               payment_frequency: 'quincenal',
-              payment_amount: 300.00, // Monto predefinido para esta ubicación
-              payment_days: 14 // Días predefinidos para esta ubicación
-            },
-            '2001': {
-              id: 'param-2001',
-              client: 'Cliente XYZ',
-              franchise_name: 'Franquicia XYZ-1',
-              location_number: '001',
-              days_per_week: 3,
-              hours_per_day: 6,
-              hourly_rate: 18.75,
-              payment_frequency: 'semanal',
-              payment_amount: 150.00, // Monto predefinido para esta ubicación
-              payment_days: 7 // Días predefinidos para esta ubicación
+              payment_amount: 5000.00,
+              payment_days: 14
             }
-            // ... más parámetros simulados
+            // ... resto de parámetros simulados
           };
-          
-          setParameters(mockParameters[locationId] || null);
+          const paramData = mockParameters[locationId] || null;
+          setParameters(paramData);
           setLoadingParameters(false);
-        }, 500);
-      } else {
-        // Cargar desde API en producción
-        const data = await parametersService.getParametersByLocation(locationId);
-        setParameters(data);
-        setLoadingParameters(false);
+        }
       }
     } catch (error) {
-      console.error('Error al cargar parámetros:', error);
+      console.error('❌ Error al cargar parámetros:', error);
       setError('Error al cargar los parámetros de pago. Por favor, selecciona otra ubicación.');
       setLoadingParameters(false);
+    }
+  };
+
+  // Verificar uso del presupuesto para esta ubicación y período
+  const checkBudgetUsage = async (locationId, startDate, endDate) => {
+    if (!locationId || !startDate || !endDate || !parameters) return;
+    
+    try {
+      const periodId = generatePayrollPeriodId(locationId, startDate, endDate);
+      
+      if (isDev) {
+        // Simular verificación de presupuesto en desarrollo
+        const usedAmount = payrollEntries
+          .filter(entry => entry.locationId === locationId && 
+                          entry.startDate === startDate && 
+                          entry.endDate === endDate)
+          .reduce((sum, entry) => sum + parseFloat(entry.totalPayment), 0);
+        
+        const totalBudget = parameters?.payment_amount || 0;
+        const available = calculateRemainingBudget(totalBudget, usedAmount);
+        
+        setBudgetInfo({
+          total: totalBudget,
+          used: usedAmount,
+          available: available
+        });
+      } else {
+        // Verificar desde API en producción
+        const budgetData = await payrollsService.checkBudgetUsage(locationId, periodId);
+        setBudgetInfo(budgetData);
+      }
+    } catch (error) {
+      console.error('Error al verificar presupuesto:', error);
     }
   };
 
   // Actualizar el periodo de pago basado en los parámetros cargados
   useEffect(() => {
     if (parameters) {
-      // Mapear los valores de frecuencia de pago del backend a los valores del formulario
-      const payPeriodMap = {
-        'semanal': 'weekly',
-        'quincenal': 'biweekly',
-        'mensual': 'monthly'
-      };
-      
-      setFormData(prev => ({
+      // Actualizar información de presupuesto
+      setBudgetInfo(prev => ({
         ...prev,
-        payPeriod: payPeriodMap[parameters.payment_frequency] || '',
-        // Ahora no establecemos automáticamente el totalPayment para que el usuario pueda ingresarlo
+        total: parameters.payment_amount || 0,
+        available: calculateRemainingBudget(parameters.payment_amount || 0, prev.used)
       }));
     }
   }, [parameters]);
 
-  // Verificar el período de fechas
+  // Verificar el período de fechas (ahora más flexible)
   const verifyPaymentPeriod = () => {
-    if (!parameters || !formData.startDate || !formData.endDate) {
+    if (!formData.startDate || !formData.endDate) {
       return null;
     }
     
     const start = new Date(formData.startDate);
     const end = new Date(formData.endDate);
     
-    // Calcular la diferencia en días
-    const diffTime = Math.abs(end - start);
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1; // +1 para incluir el día de inicio
+    // Verificar que la fecha de fin sea posterior a la fecha de inicio
+    if (end <= start) {
+      return {
+        isValid: false,
+        message: 'La fecha de fin debe ser posterior a la fecha de inicio'
+      };
+    }
     
-    // Verificar si la diferencia coincide con el período de pago configurado
-    const expectedDays = parameters.payment_days;
-    const isValid = diffDays === expectedDays;
+    const diffTime = Math.abs(end - start);
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
     
     return {
-      isValid,
-      message: isValid 
-        ? `Período correcto (${diffDays} días)`
-        : `El período seleccionado (${diffDays} días) no coincide con el período de pago configurado (${expectedDays} días)`
+      isValid: true,
+      message: `Período válido (${diffDays} días)`
     };
   };
 
-  // Verificar si el monto ingresado es válido (no puede exceder el máximo permitido)
+  // Verificar si el monto ingresado es válido contra el presupuesto disponible
   const verifyPaymentAmount = () => {
-    if (!parameters || !formData.totalPayment) {
+    if (!budgetInfo.available || !formData.totalPayment) {
       return null;
     }
     
     const userAmount = parseFloat(formData.totalPayment);
-    const maxAmount = parseFloat(parameters.payment_amount || 0);
-    
-    const isValid = userAmount <= maxAmount;
+    const availableAmount = budgetInfo.available;
+    const isValid = userAmount <= availableAmount;
     
     return {
       isValid,
       message: isValid 
         ? `Monto válido`
-        : `El monto ingresado (${formatCurrency(userAmount)}) excede el máximo permitido (${formatCurrency(maxAmount)})`
+        : `El monto ingresado (${formatCurrency(userAmount)}) excede el presupuesto disponible (${formatCurrency(availableAmount)})`
     };
+  };
+
+  // Verificar si el empleado ya está agregado en este período
+  const isEmployeeDuplicated = (employeeId) => {
+    return payrollEntries.some(entry => 
+      entry.employeeId === employeeId &&
+      entry.locationId === formData.locationId &&
+      entry.startDate === formData.startDate &&
+      entry.endDate === formData.endDate
+    );
   };
 
   // Handlers
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
+    
+    // Si cambia el nombre del empleado, buscar sugerencias
+    if (name === 'employeeName') {
+      searchEmployees(value);
+      // Limpiar datos del empleado si está escribiendo manualmente
+      setFormData(prev => ({
+        ...prev,
+        employeeId: '',
+        employeeAccount: '',
+        employeeRoute: ''
+      }));
+    }
   };
 
+  // Agregar empleado a la lista
+  const addEmployee = () => {
+    try {
+      // Validaciones
+      const requiredFields = ['clientId', 'franchiseId', 'locationId', 'payPeriod', 'startDate', 'endDate', 'employeeId', 'totalPayment'];
+      const missingFields = requiredFields.filter(field => !formData[field]);
+      
+      if (missingFields.length > 0) {
+        throw new Error('Por favor, completa todos los campos obligatorios antes de agregar el empleado.');
+      }
+      
+      // Verificar período (ahora solo valida que las fechas sean lógicas)
+      const periodVerification = verifyPaymentPeriod();
+      if (periodVerification && !periodVerification.isValid) {
+        throw new Error(periodVerification.message);
+      }
+      
+      // Verificar monto
+      const amountVerification = verifyPaymentAmount();
+      if (amountVerification && !amountVerification.isValid) {
+        throw new Error(amountVerification.message);
+      }
+      
+      // Verificar empleado duplicado
+      if (isEmployeeDuplicated(formData.employeeId)) {
+        throw new Error('Este empleado ya fue agregado para esta ubicación y período.');
+      }
+      
+      // Agregar empleado a la lista
+      const newEntry = {
+        id: Date.now(), // ID temporal para la lista
+        clientId: formData.clientId,
+        franchiseId: formData.franchiseId,
+        locationId: formData.locationId,
+        payPeriod: formData.payPeriod,
+        startDate: formData.startDate,
+        endDate: formData.endDate,
+        employeeId: formData.employeeId,
+        employeeName: formData.employeeName,
+        employeeAccount: formData.employeeAccount,
+        employeeRoute: formData.employeeRoute,
+        totalPayment: formData.totalPayment
+      };
+      
+      setPayrollEntries(prev => [...prev, newEntry]);
+      
+      // Actualizar presupuesto usado
+      const newUsedAmount = budgetInfo.used + parseFloat(formData.totalPayment);
+      setBudgetInfo(prev => ({
+        ...prev,
+        used: newUsedAmount,
+        available: calculateRemainingBudget(prev.total, newUsedAmount)
+      }));
+      
+      // Limpiar campos del empleado para agregar otro
+      setFormData(prev => ({
+        ...prev,
+        employeeId: '',
+        employeeName: '',
+        employeeAccount: '',
+        employeeRoute: '',
+        totalPayment: ''
+      }));
+      
+      setError(null);
+      setEmployeeSuggestions([]);
+      
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  // Remover empleado de la lista
+  const removeEmployee = (entryId) => {
+    const entryToRemove = payrollEntries.find(entry => entry.id === entryId);
+    if (entryToRemove) {
+      setPayrollEntries(prev => prev.filter(entry => entry.id !== entryId));
+      
+      // Actualizar presupuesto
+      const newUsedAmount = budgetInfo.used - parseFloat(entryToRemove.totalPayment);
+      setBudgetInfo(prev => ({
+        ...prev,
+        used: newUsedAmount,
+        available: calculateRemainingBudget(prev.total, newUsedAmount)
+      }));
+    }
+  };
+
+  // Enviar nómina completa
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
     
     try {
-      // Validar el formulario
-      const requiredFields = ['clientId', 'franchiseId', 'locationId', 'payPeriod', 'startDate', 'endDate', 'totalPayment'];
-      const missingFields = requiredFields.filter(field => !formData[field]);
-      
-      if (missingFields.length > 0) {
-        throw new Error('Por favor, completa todos los campos obligatorios.');
+      if (payrollEntries.length === 0) {
+        throw new Error('Debes agregar al menos un empleado antes de enviar la nómina.');
       }
-      
-      // Verificar que el período es válido
-      const periodVerification = verifyPaymentPeriod();
-      if (periodVerification && !periodVerification.isValid) {
-        throw new Error('El período de fechas no coincide con el período de pago configurado.');
-      }
-      
-      // Verificar que el monto no excede el máximo permitido
-      const amountVerification = verifyPaymentAmount();
-      if (amountVerification && !amountVerification.isValid) {
-        throw new Error('El monto ingresado excede el máximo permitido por el administrador.');
-      }
-      
-      // Obtener referencias a los archivos
-      const ticketInput = document.getElementById('ticket-file-input');
-      const workProofInput = document.getElementById('workproof-file-input');
-      
-      // Verificar que hay un ticket subido
-      if (!ticketInput || !ticketInput.files[0]) {
-        throw new Error('Debes subir una foto del ticket de trabajo.');
-      }
-      
-      // Preparar los datos para enviar a la API
-      const payrollData = {
-        client_id: formData.clientId,
-        franchise_id: formData.franchiseId,
-        location_id: formData.locationId,
-        pay_period: formData.payPeriod,
-        start_date: formData.startDate,
-        end_date: formData.endDate,
-        total_payment: parseFloat(formData.totalPayment),
-        additional_notes: formData.additionalNotes || '',
-        // Valores predefinidos tomados de los parámetros
-        days_worked: parameters.payment_days || 0,
-        hours_worked: parameters.days_per_week * parameters.hours_per_day || 0
-      };
       
       if (isDev) {
         // En desarrollo, simular una operación exitosa
-        console.log('Datos de la nómina (simulación):', payrollData);
-        console.log('Ticket:', ticketInput.files[0]);
-        console.log('Evidencias:', workProofInput ? Array.from(workProofInput.files) : []);
+        console.log('Datos de la nómina completa (simulación):', {
+          entries: payrollEntries,
+          totalAmount: payrollEntries.reduce((sum, entry) => sum + parseFloat(entry.totalPayment), 0),
+          employeeCount: payrollEntries.length
+        });
         
         // Simular tiempo de carga
         await new Promise(resolve => setTimeout(resolve, 1500));
         
         // Simulación de éxito
         setSuccess(true);
+        setPayrollEntries([]);
+        setBudgetInfo({ total: 0, used: 0, available: 0 });
         
-        // Notificar al parent (botón de submit) que el formulario está listo
+        // Notificar al parent
         document.dispatchEvent(new CustomEvent('payroll-form-valid', { detail: { valid: true } }));
       } else {
         // En producción, enviar los datos reales a la API
-        
-        // Crear un FormData para los archivos
         const formDataToSend = new FormData();
         
-        // Añadir los datos de la nómina
-        Object.keys(payrollData).forEach(key => {
-          formDataToSend.append(key, payrollData[key]);
-        });
-        
-        // Añadir el archivo de ticket
-        formDataToSend.append('ticket', ticketInput.files[0]);
-        
-        // Añadir archivos de evidencia si existen
-        if (workProofInput && workProofInput.files.length > 0) {
-          for (let i = 0; i < workProofInput.files.length; i++) {
-            formDataToSend.append('work_proof', workProofInput.files[i]);
-          }
-        }
+        // Añadir datos de la nómina múltiple
+        formDataToSend.append('payroll_entries', JSON.stringify(payrollEntries));
         
         // Enviar la petición a la API
-        await payrollsService.createPayroll(formDataToSend);
+        await payrollsService.createBatchPayroll(formDataToSend);
         
-        // Éxito en la operación
         setSuccess(true);
+        setPayrollEntries([]);
         
-        // Notificar al parent que el formulario está listo
         document.dispatchEvent(new CustomEvent('payroll-form-valid', { detail: { valid: true } }));
         
-        // Redireccionar a la página de listado después de un tiempo
         setTimeout(() => {
           window.location.href = '/employee?success=true';
         }, 2000);
       }
     } catch (err) {
       setError(err.message || 'Error al procesar la nómina.');
-      
-      // Notificar al parent que el formulario tiene errores
       document.dispatchEvent(new CustomEvent('payroll-form-valid', { detail: { valid: false } }));
     } finally {
       setLoading(false);
     }
   };
 
+  // Debug: Verificar estado de clientes
+  useEffect(() => {
+    console.log('📊 Estado actual de clientes:', {
+      clients,
+      loading: loadingClients,
+      isDev
+    });
+  }, [clients, loadingClients, isDev]);
+
   return (
-    <form onSubmit={handleSubmit} ref={formRef} className="space-y-6">
+    <div className="space-y-6">
       {/* Mensajes de estado */}
       {error && (
         <div className="bg-red-50 dark:bg-red-900/20 p-4 rounded-md border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300">
@@ -451,340 +742,415 @@ function PayrollForm() {
             <svg className="h-5 w-5 text-green-400 mr-2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
               <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
             </svg>
-            <p>Datos guardados correctamente.</p>
+            <p>Nómina enviada correctamente.</p>
           </div>
         </div>
       )}
-      
-      {/* Campos del formulario - Primera sección: Cliente, Franquicia y Ubicación */}
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-        {/* Cliente */}
-        <div>
-          <label htmlFor="clientId" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-            Cliente <span className="text-red-500">*</span>
-          </label>
-          <div className="relative">
-            <select
-              id="clientId"
-              name="clientId"
-              value={formData.clientId}
-              onChange={handleChange}
-              className="block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm dark:bg-gray-700 dark:text-white disabled:opacity-50"
-              required
-              disabled={loading || loadingClients}
-            >
-              <option value="">Selecciona un cliente</option>
-              {clients.map(client => (
-                <option key={client.id} value={client.id}>
-                  {client.name}
-                </option>
-              ))}
-            </select>
-            {loadingClients && (
-              <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
-                <div className="animate-spin h-4 w-4 border-2 border-blue-500 rounded-full border-t-transparent"></div>
-              </div>
-            )}
+
+      <form onSubmit={handleSubmit} ref={formRef} className="space-y-6">
+        {/* Campos del formulario - Primera sección: Cliente, Franquicia y Ubicación */}
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+          {/* Cliente */}
+          <div>
+            <label htmlFor="clientId" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Cliente <span className="text-red-500">*</span>
+            </label>
+            <div className="relative">
+              <select
+                id="clientId"
+                name="clientId"
+                value={formData.clientId}
+                onChange={handleChange}
+                className="block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm dark:bg-gray-700 dark:text-white disabled:opacity-50"
+                required
+                disabled={loading}
+              >
+                <option value="">Selecciona un cliente</option>
+                {clients.map(client => (
+                  <option key={client.id} value={client.id}>
+                    {client.name}
+                  </option>
+                ))}
+              </select>
+              {loadingClients && (
+                <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
+                  <div className="animate-spin h-4 w-4 border-2 border-blue-500 rounded-full border-t-transparent"></div>
+                </div>
+              )}
+            </div>
+          </div>
+          
+          {/* Franquicia */}
+          <div>
+            <label htmlFor="franchiseId" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Franquicia <span className="text-red-500">*</span>
+            </label>
+            <div className="relative">
+              <select
+                id="franchiseId"
+                name="franchiseId"
+                value={formData.franchiseId}
+                onChange={handleChange}
+                className="block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm dark:bg-gray-700 dark:text-white disabled:opacity-50"
+                required
+                disabled={loading}
+              >
+                <option value="">Selecciona una franquicia</option>
+                {getFilteredFranchises().map(franchise => (
+                  <option key={franchise.id} value={franchise.id}>
+                    {franchise.code} - {franchise.name}
+                  </option>
+                ))}
+              </select>
+              {loadingFranchises && (
+                <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
+                  <div className="animate-spin h-4 w-4 border-2 border-blue-500 rounded-full border-t-transparent"></div>
+                </div>
+              )}
+            </div>
+          </div>
+          
+          {/* Ubicación */}
+          <div>
+            <label htmlFor="locationId" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Ubicación <span className="text-red-500">*</span>
+            </label>
+            <div className="relative">
+              <select
+                id="locationId"
+                name="locationId"
+                value={formData.locationId}
+                onChange={handleChange}
+                className="block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm dark:bg-gray-700 dark:text-white disabled:opacity-50"
+                disabled={loading}
+                required
+              >
+                <option value="">Selecciona una ubicación</option>
+                {getFilteredLocations().map(location => (
+                  <option key={location.id} value={location.id}>
+                    {location.number} - {location.name}
+                  </option>
+                ))}
+              </select>
+              {loadingLocations && (
+                <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
+                  <div className="animate-spin h-4 w-4 border-2 border-blue-500 rounded-full border-t-transparent"></div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
         
-        {/* Franquicia */}
-        <div>
-          <label htmlFor="franchiseId" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-            Franquicia <span className="text-red-500">*</span>
-          </label>
-          <div className="relative">
-            <select
-              id="franchiseId"
-              name="franchiseId"
-              value={formData.franchiseId}
-              onChange={handleChange}
-              className="block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm dark:bg-gray-700 dark:text-white disabled:opacity-50"
-              required
-              disabled={loading || !formData.clientId || loadingFranchises}
-            >
-              <option value="">Selecciona una franquicia</option>
-              {franchises.map(franchise => (
-                <option key={franchise.id} value={franchise.id}>
-                  {franchise.code} - {franchise.name}
-                </option>
-              ))}
-            </select>
-            {loadingFranchises && (
-              <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
-                <div className="animate-spin h-4 w-4 border-2 border-blue-500 rounded-full border-t-transparent"></div>
+        {/* Parámetros de pago y presupuesto */}
+        {parameters && (
+          <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-md border border-blue-200 dark:border-blue-800">
+            <h3 className="text-sm font-medium text-blue-800 dark:text-blue-300 mb-2">Parámetros de la ubicación seleccionada</h3>
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-4 text-sm text-blue-700 dark:text-blue-300">
+              <div>
+                <span className="font-medium">Días por semana:</span> {parameters.days_per_week}
+              </div>
+              <div>
+                <span className="font-medium">Horas por día:</span> {parameters.hours_per_day}
+              </div>
+              <div>
+                <span className="font-medium">Pago por hora:</span> ${parameters.hourly_rate.toFixed(2)}
+              </div>
+              <div>
+                <span className="font-medium">Periodicidad:</span> {parameters.payment_frequency}
+              </div>
+            </div>
+            
+            {/* Información de presupuesto */}
+            {budgetInfo.total > 0 && (
+              <div className="mt-3 pt-3 border-t border-blue-200 dark:border-blue-700">
+                <h4 className="text-sm font-medium text-blue-800 dark:text-blue-300 mb-2">Control de Presupuesto</h4>
+                <div className="grid grid-cols-1 gap-2 md:grid-cols-3 text-sm text-blue-700 dark:text-blue-300">
+                  <div>
+                    <span className="font-medium">Presupuesto Total:</span> {formatCurrency(budgetInfo.total)}
+                  </div>
+                  <div>
+                    <span className="font-medium">Usado:</span> {formatCurrency(budgetInfo.used)}
+                  </div>
+                  <div>
+                    <span className="font-medium">Disponible:</span> {formatCurrency(budgetInfo.available)}
+                  </div>
+                </div>
               </div>
             )}
           </div>
-          {!formData.clientId && (
-            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-              Primero selecciona un cliente
-            </p>
-          )}
-        </div>
-        
-        {/* Ubicación */}
-        <div>
-          <label htmlFor="locationId" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-            Ubicación <span className="text-red-500">*</span>
-          </label>
-          <div className="relative">
-            <select
-              id="locationId"
-              name="locationId"
-              value={formData.locationId}
-              onChange={handleChange}
-              className="block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm dark:bg-gray-700 dark:text-white disabled:opacity-50"
-              disabled={loading || !formData.franchiseId || loadingLocations}
-              required
-            >
-              <option value="">Selecciona una ubicación</option>
-              {locations.map(location => (
-                <option key={location.id} value={location.id}>
-                  {location.number} - {location.name}
-                </option>
-              ))}
-            </select>
-            {loadingLocations && (
-              <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
-                <div className="animate-spin h-4 w-4 border-2 border-blue-500 rounded-full border-t-transparent"></div>
-              </div>
-            )}
-          </div>
-          {!formData.franchiseId && (
-            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-              Primero selecciona una franquicia
-            </p>
-          )}
-        </div>
-      </div>
-      
-      {/* Parámetros de pago - cargados automáticamente */}
-      {parameters && (
-        <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-md border border-blue-200 dark:border-blue-800">
-          <h3 className="text-sm font-medium text-blue-800 dark:text-blue-300 mb-2">Parámetros de la ubicación seleccionada</h3>
-          <div className="grid grid-cols-1 gap-2 md:grid-cols-4 text-sm text-blue-700 dark:text-blue-300">
-            <div>
-              <span className="font-medium">Días por semana:</span> {parameters.days_per_week}
-            </div>
-            <div>
-              <span className="font-medium">Horas por día:</span> {parameters.hours_per_day}
-            </div>
-            <div>
-              <span className="font-medium">Pago por hora:</span> ${parameters.hourly_rate.toFixed(2)}
-            </div>
-            <div>
-              <span className="font-medium">Periodicidad:</span> {parameters.payment_frequency}
-            </div>
-            {parameters.payment_amount && (
-              <div className="md:col-span-4">
-                <span className="font-medium">Monto máximo permitido:</span> ${parseFloat(parameters.payment_amount).toFixed(2)} por {parameters.payment_days} días
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-      
-      {/* Periodo de pago */}
-      <div>
-        <label htmlFor="payPeriod" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-          Período de Pago <span className="text-red-500">*</span>
-        </label>
-        <select
-          id="payPeriod"
-          name="payPeriod"
-          value={formData.payPeriod}
-          onChange={handleChange}
-          className="block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm dark:bg-gray-700 dark:text-white disabled:opacity-50"
-          required
-          disabled={loading || loadingParameters || !parameters}
-        >
-          <option value="">Selecciona un período</option>
-          <option value="weekly">Semanal (7 días)</option>
-          <option value="biweekly">Quincenal (14 días)</option>
-          <option value="monthly">Mensual (28 días)</option>
-        </select>
-        {!parameters && (
-          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-            Primero selecciona una ubicación
-          </p>
         )}
-      </div>
-      
-      {/* Fechas y total a pagar */}
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-        {/* Fecha de inicio */}
-        <div>
-          <label htmlFor="startDate" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-            Fecha de Inicio <span className="text-red-500">*</span>
-          </label>
-          <input
-            type="date"
-            id="startDate"
-            name="startDate"
-            value={formData.startDate}
-            onChange={handleChange}
-            className="block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm dark:bg-gray-700 dark:text-white disabled:opacity-50"
-            required
-            disabled={loading}
-          />
-        </div>
         
-        {/* Fecha de fin */}
-        <div>
-          <label htmlFor="endDate" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-            Fecha de Fin <span className="text-red-500">*</span>
-          </label>
-          <input
-            type="date"
-            id="endDate"
-            name="endDate"
-            value={formData.endDate}
-            onChange={handleChange}
-            className={`block w-full px-3 py-2 border rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm dark:bg-gray-700 dark:text-white disabled:opacity-50 ${
-              verifyPaymentPeriod() && !verifyPaymentPeriod().isValid
-                ? 'border-red-300 dark:border-red-600'
-                : 'border-gray-300 dark:border-gray-600'
-            }`}
-            min={formData.startDate || ''}
-            required
-            disabled={loading || !formData.startDate}
-          />
-          {verifyPaymentPeriod() && !verifyPaymentPeriod().isValid && (
-            <p className="mt-1 text-xs text-red-500 dark:text-red-400">
-              {verifyPaymentPeriod().message}
-            </p>
-          )}
-        </div>
-        
-        {/* Total a pagar (ingresado por el usuario pero validado) */}
-        <div>
-          <label htmlFor="totalPayment" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-            Total a Pagar <span className="text-red-500">*</span>
-          </label>
-          <div className="relative rounded-md shadow-sm">
-            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-              <span className="text-gray-500 dark:text-gray-400 sm:text-sm">$</span>
-            </div>
-            <input
-              type="number"
-              id="totalPayment"
-              name="totalPayment"
-              className={`block w-full pl-7 pr-3 py-2 border rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm dark:bg-gray-700 dark:text-white disabled:opacity-50 ${
-                verifyPaymentAmount() && !verifyPaymentAmount().isValid
-                  ? 'border-red-300 dark:border-red-600'
-                  : 'border-gray-300 dark:border-gray-600'
-              }`}
-              value={formData.totalPayment}
+        {/* Periodo de pago y fechas */}
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+          <div>
+            <label htmlFor="payPeriod" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Período de Pago <span className="text-red-500">*</span>
+            </label>
+            <select
+              id="payPeriod"
+              name="payPeriod"
+              value={formData.payPeriod}
               onChange={handleChange}
-              min="0"
-              step="0.01"
-              placeholder="0.00"
+              className="block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm dark:bg-gray-700 dark:text-white disabled:opacity-50"
               required
-              disabled={loading || !parameters}
-            />
+              disabled={loading}
+            >
+              <option value="">Selecciona un período</option>
+              <option value="weekly">Semanal (7 días)</option>
+              <option value="biweekly">Quincenal (14 días)</option>
+              <option value="monthly">Mensual (30 días)</option>
+              <option value="custom">Personalizado</option>
+            </select>
           </div>
-          {parameters && parameters.payment_amount && (
-            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-              Monto máximo permitido: ${formatCurrency(parseFloat(parameters.payment_amount))}
-            </p>
-          )}
-          {/* Mostrar el mensaje de validación del monto si existe */}
-          {verifyPaymentAmount() && !verifyPaymentAmount().isValid && (
-            <p className="mt-1 text-xs text-red-500 dark:text-red-400">
-              {verifyPaymentAmount().message}
-            </p>
-          )}
-        </div>
-      </div>
-      
-      {/* Carga de archivos */}
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-        {/* Foto del ticket */}
-        <div>
-          <label htmlFor="ticket-file-input" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-            Foto del Ticket <span className="text-red-500">*</span>
-          </label>
-          <div className="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-300 dark:border-gray-600 border-dashed rounded-md">
-            <div className="space-y-1 text-center">
-              <svg className="mx-auto h-12 w-12 text-gray-400" stroke="currentColor" fill="none" viewBox="0 0 48 48" aria-hidden="true">
-                <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4h-12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8m-12 4h.02" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              <div className="flex text-sm text-gray-600 dark:text-gray-400">
-                <label htmlFor="ticket-file-input" className="relative cursor-pointer bg-white dark:bg-gray-800 rounded-md font-medium text-blue-600 dark:text-blue-500 hover:text-blue-500 dark:hover:text-blue-400 focus-within:outline-none focus-within:ring-2 focus-within:ring-offset-2 focus-within:ring-blue-500">
-                  <span>Subir archivo</span>
-                  <input 
-                    id="ticket-file-input" 
-                    name="ticket" 
-                    type="file" 
-                    className="sr-only" 
-                    accept="image/*"
-                    disabled={loading}
-                    required
-                  />
-                </label>
-                <p className="pl-1">o arrastra y suelta</p>
+          
+          <div>
+            <label htmlFor="startDate" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Fecha de Inicio <span className="text-red-500">*</span>
+            </label>
+            <div className="relative">
+              <input
+                type="date"
+                id="startDate"
+                name="startDate"
+                value={formData.startDate}
+                onChange={handleChange}
+                className="block w-full pl-3 pr-10 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm dark:bg-gray-700 dark:text-white disabled:opacity-50"
+                required
+                disabled={loading}
+              />
+              <div className="absolute inset-y-0 right-0 pr-3 flex items-center">
+                <button
+                  type="button"
+                  onClick={() => document.getElementById('startDate').showPicker()}
+                  className="text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 focus:outline-none"
+                  disabled={loading}
+                >
+                  <svg className="h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                  </svg>
+                </button>
               </div>
-              <p className="text-xs text-gray-500 dark:text-gray-400">
-                PNG, JPG, GIF hasta 10MB
-              </p>
             </div>
           </div>
+          
+          <div>
+            <label htmlFor="endDate" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Fecha de Fin <span className="text-red-500">*</span>
+            </label>
+            <div className="relative">
+              <input
+                type="date"
+                id="endDate"
+                name="endDate"
+                value={formData.endDate}
+                onChange={handleChange}
+                className={`block w-full pl-3 pr-10 py-2 border rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm dark:bg-gray-700 dark:text-white disabled:opacity-50 ${
+                  verifyPaymentPeriod() && !verifyPaymentPeriod().isValid
+                    ? 'border-red-300 dark:border-red-600'
+                    : 'border-gray-300 dark:border-gray-600'
+                }`}
+                min={formData.startDate || ''}
+                required
+                disabled={loading || !formData.startDate}
+              />
+              <div className="absolute inset-y-0 right-0 pr-3 flex items-center">
+                <button
+                  type="button"
+                  onClick={() => document.getElementById('endDate').showPicker()}
+                  className="text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 focus:outline-none"
+                  disabled={loading || !formData.startDate}
+                >
+                  <svg className="h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+            {verifyPaymentPeriod() && !verifyPaymentPeriod().isValid && (
+              <p className="mt-1 text-xs text-red-500 dark:text-red-400">
+                {verifyPaymentPeriod().message}
+              </p>
+            )}
+          </div>
         </div>
+
+        {/* Datos del empleado */}
+        <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-md border border-gray-200 dark:border-gray-700">
+          <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-4">Datos del Empleado</h3>
+          
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
+            {/* Nombre del empleado con autocompletado */}
+            <div className="relative">
+              <label htmlFor="employeeName" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Nombre del Empleado <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                id="employeeName"
+                name="employeeName"
+                value={formData.employeeName}
+                onChange={handleChange}
+                className="block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm dark:bg-gray-700 dark:text-white disabled:opacity-50"
+                placeholder="Escriba para buscar..."
+                required
+                disabled={loading}
+              />
+              
+              {/* Sugerencias de autocompletado */}
+              {employeeSuggestions.length > 0 && (
+                <div className="absolute z-10 w-full mt-1 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md shadow-lg max-h-60 overflow-auto">
+                  {employeeSuggestions.map(employee => (
+                    <button
+                      key={employee.id}
+                      type="button"
+                      onClick={() => handleEmployeeSelect(employee)}
+                      className="w-full px-3 py-2 text-left hover:bg-gray-100 dark:hover:bg-gray-600 focus:outline-none focus:bg-gray-100 dark:focus:bg-gray-600"
+                    >
+                      <div className="text-sm font-medium text-gray-900 dark:text-white">{employee.name}</div>
+                      <div className="text-xs text-gray-500 dark:text-gray-400">Cuenta: {employee.account}</div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            
+            {/* Número de cuenta (se autollena) */}
+            <div>
+              <label htmlFor="employeeAccount" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Número de Cuenta <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                id="employeeAccount"
+                name="employeeAccount"
+                value={formData.employeeAccount}
+                className="block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm bg-gray-100 dark:bg-gray-600 text-gray-700 dark:text-gray-300 sm:text-sm"
+                placeholder="Se autollena al seleccionar empleado"
+                readOnly
+              />
+            </div>
+            
+            {/* Número de ruta (se autollena) */}
+            <div>
+              <label htmlFor="employeeRoute" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Número de Ruta <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                id="employeeRoute"
+                name="employeeRoute"
+                value={formData.employeeRoute}
+                className="block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm bg-gray-100 dark:bg-gray-600 text-gray-700 dark:text-gray-300 sm:text-sm"
+                placeholder="Se autollena al seleccionar empleado"
+                readOnly
+              />
+            </div>
+            
+            {/* Total a pagar */}
+            <div>
+              <label htmlFor="totalPayment" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Total a Pagar <span className="text-red-500">*</span>
+              </label>
+              <div className="relative rounded-md shadow-sm">
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                  <span className="text-gray-500 dark:text-gray-400 sm:text-sm">$</span>
+                </div>
+                <input
+                  type="number"
+                  id="totalPayment"
+                  name="totalPayment"
+                  className={`block w-full pl-7 pr-3 py-2 border rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm dark:bg-gray-700 dark:text-white disabled:opacity-50 ${
+                    verifyPaymentAmount() && !verifyPaymentAmount().isValid
+                      ? 'border-red-300 dark:border-red-600'
+                      : 'border-gray-300 dark:border-gray-600'
+                  }`}
+                  value={formData.totalPayment}
+                  onChange={handleChange}
+                  min="0"
+                  step="0.01"
+                  placeholder="0.00"
+                  required
+                  disabled={loading || !budgetInfo.available}
+                  max={budgetInfo.available}
+                />
+              </div>
+              {budgetInfo.available > 0 && (
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                  Máximo disponible: {formatCurrency(budgetInfo.available)}
+                </p>
+              )}
+              {verifyPaymentAmount() && !verifyPaymentAmount().isValid && (
+                <p className="mt-1 text-xs text-red-500 dark:text-red-400">
+                  {verifyPaymentAmount().message}
+                </p>
+              )}
+            </div>
+          </div>
+          
+          {/* Botón para agregar empleado */}
+          <div className="mt-4 flex justify-end">
+            <button
+              type="button"
+              onClick={addEmployee}
+              className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 disabled:opacity-50"
+              disabled={loading || !formData.employeeId || !formData.totalPayment}
+            >
+              <svg className="mr-2 -ml-1 h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                <path fillRule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clipRule="evenodd" />
+              </svg>
+              Agregar Empleado
+            </button>
+          </div>
+        </div>
+
+        {/* Lista de empleados agregados */}
+        {payrollEntries.length > 0 && (
+          <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md overflow-hidden">
+            <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900">
+              <h3 className="text-lg font-medium text-gray-900 dark:text-white">
+                Empleados Agregados ({payrollEntries.length})
+              </h3>
+              <p className="text-sm text-gray-600 dark:text-gray-400">
+                Total: {formatCurrency(payrollEntries.reduce((sum, entry) => sum + parseFloat(entry.totalPayment), 0))}
+              </p>
+            </div>
+            <div className="divide-y divide-gray-200 dark:divide-gray-700">
+              {payrollEntries.map((entry) => (
+                <div key={entry.id} className="px-4 py-3 flex items-center justify-between hover:bg-gray-50 dark:hover:bg-gray-700">
+                  <div className="flex-1">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-sm font-medium text-gray-900 dark:text-white">{entry.employeeName}</p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">
+                          Cuenta: {entry.employeeAccount} | Ruta: {entry.employeeRoute}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-sm font-medium text-gray-900 dark:text-white">
+                          {formatCurrency(parseFloat(entry.totalPayment))}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => removeEmployee(entry.id)}
+                    className="ml-3 p-1 text-red-600 hover:text-red-800 dark:text-red-400 dark:hover:text-red-300"
+                  >
+                    <svg className="h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                      <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
+                    </svg>
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
         
-        {/* Constancia de trabajo */}
-        <div>
-          <label htmlFor="workproof-file-input" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-            Constancia de Trabajo
-          </label>
-          <div className="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-300 dark:border-gray-600 border-dashed rounded-md">
-            <div className="space-y-1 text-center">
-              <svg className="mx-auto h-12 w-12 text-gray-400" stroke="currentColor" fill="none" viewBox="0 0 48 48" aria-hidden="true">
-                <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4h-12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8m-12 4h.02" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              <div className="flex text-sm text-gray-600 dark:text-gray-400">
-                <label htmlFor="workproof-file-input" className="relative cursor-pointer bg-white dark:bg-gray-800 rounded-md font-medium text-blue-600 dark:text-blue-500 hover:text-blue-500 dark:hover:text-blue-400 focus-within:outline-none focus-within:ring-2 focus-within:ring-offset-2 focus-within:ring-blue-500">
-                  <span>Subir archivo</span>
-                  <input 
-                    id="workproof-file-input" 
-                    name="workProof" 
-                    type="file" 
-                    className="sr-only" 
-                    accept="image/*,.pdf"
-                    disabled={loading}
-                    multiple
-                  />
-                </label>
-                <p className="pl-1">o arrastra y suelta</p>
-              </div>
-              <p className="text-xs text-gray-500 dark:text-gray-400">
-                PNG, JPG, PDF hasta 10MB
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-      
-      {/* Notas adicionales */}
-      <div>
-        <label htmlFor="additionalNotes" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-          Notas Adicionales
-        </label>
-        <textarea
-          id="additionalNotes"
-          name="additionalNotes"
-          value={formData.additionalNotes}
-          onChange={handleChange}
-          rows="4"
-          className="block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm dark:bg-gray-700 dark:text-white disabled:opacity-50"
-          placeholder="Añade cualquier información adicional relevante para tu nómina..."
-          disabled={loading}
-        ></textarea>
-      </div>
-      
-      {/* Botón oculto para validación interna */}
-      <button type="submit" className="hidden" aria-hidden="true">Validar</button>
-    </form>
+        {/* Botón oculto para validación interna */}
+        <button type="submit" className="hidden" aria-hidden="true">Validar</button>
+      </form>
+    </div>
   );
 }
 
